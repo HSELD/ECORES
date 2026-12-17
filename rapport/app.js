@@ -26,9 +26,15 @@ const ENT={
   'ECORES Drone':{nom:'ECORES DRONE',jur:'',adr:'ECORES Groupe : '+GDN+'  ·  '+GRP,acompleter:1}};
 const GROUPE={nom:'ECORES GROUPE',jur:'SASU au capital de 200 000 €  ·  SIRET 490 655 180 00050',adr:GDN+'  ·  '+GRP};
 const pied=d=>ENT[d.entite]||GROUPE;
-/* site public : aucun nom ni téléphone du personnel ici ; les noms ajoutés restent sur l’appareil */
+/* site public : aucun nom ni téléphone du personnel dans ce fichier. Les listes viennent de l’annuaire que l’appli reçoit
+   après connexion (hse-contenu, sur l’appareil) ; déconnecté, elles sont vides. Les noms ajoutés à la main restent sur l’appareil. */
 const ANNUAIRE=[];
+function lireAnnuaire(){let l=[];try{if(localStorage.getItem('hse-session'))l=JSON.parse(localStorage.getItem('hse-contenu')||'{}')?.annuaire||[]}catch{}
+  const net=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),
+    tel=t=>{let d=String(t||'').replace(/\D/g,'').replace(/^(00)?33(?=\d{9}$)/,'0');if(d.length===9)d='0'+d;return d.length===10?d.replace(/(\d\d)(?=\d)/g,'$1 '):String(t||'').trim()};
+  ANNUAIRE.splice(0,ANNUAIRE.length,...(Array.isArray(l)?l:[]).filter(c=>c&&String(c.nom||'').trim()).map(c=>({n:String(c.nom).trim().replace(/\s+/g,' '),e:EQUIPES.find(e=>net(c.filiale).includes(net(e).replace('ecores ','')))||'ECORES Groupe',t:tel(c.telephone)})).sort((a,b)=>a.n.localeCompare(b.n,'fr')))}
 const EQUIPES=[...Object.keys(ENT),'ECORES Plomberie','ECORES Groupe'];
+lireAnnuaire();addEventListener('storage',e=>{if(!e.key||/^hse-(session|contenu)$/.test(e.key))lireAnnuaire()});
 
 /* ---------- champs communs ---------- */
 const CHANTIER={k:'chantier',n:'Chantier',t:'Le chantier',p:'Ces informations se placent en couverture, dans la synthèse et en haut des pages.',f:d=>[
@@ -123,7 +129,7 @@ const TR=()=>{const d=cur.d,V=vols(d),premier=VOL[V[0]]||VOL.det,uniq=a=>[...new
       {k:'methodes',n:'Méthodes',t:'Les techniques employées',p:V.includes('det')?'':'Ces techniques paraissent dans le rapport si une prestation sur les réseaux est cochée à l’étape «\u00a0Interventions\u00a0».',
         f:()=>VOL.det.etapes[0].f(d).map(q=>q&&(V.includes('det')?q:{...q,r:0}))},
       ...V.flatMap(v=>VOL[v].etapes.slice(v==='det'?1:0)),
-      {k:'plans',n:'Plans',t:'Les plans',p:V.length?'':'Coche d’abord tes prestations à l’étape «\u00a0Interventions\u00a0» : les plans à ajouter en dépendent.',f:()=>V.map(v=>({k:'plan_'+v,l:{det:'Plan des réseaux',itv:'Plan des tronçons',inst:'Plan des points contrôlés'}[v],s:'pleine page, en paysage',y:'photos',max:1,plan:1}))},
+      {k:'plans',n:'Plans',t:'Les plans',p:V.length?'':'Coche d’abord tes prestations à l’étape «\u00a0Interventions\u00a0» : les plans à ajouter en dépendent.',f:()=>V.map(v=>({k:'plan_'+v,l:{det:'Plan des réseaux',itv:'Plan des tronçons',inst:'Plan des points contrôlés'}[v],s:'pleine page, en paysage, jusqu’à 4',y:'photos',max:4,plan:1,cap:'Titre du plan (facultatif)'}))},
       {k:'conclusion',n:'Conclusion',t:'Conclusion et préconisations',f:()=>[...V.map(v=>({k:'limites_'+v,l:'Facteurs limitants'+(V.length>1?' : '+low(NOMS[v]):''),y:'area',h:VOL[v].ex2.lim,sug:()=>({...duRapport('limites',v),...sugg('limites',[v])})})),{k:'conclusion',l:'Conclusion',y:'area',r:1,h:ex('con'),auto:()=>TR().auto()},
         {k:'vigilance',l:'Point de vigilance',s:'encadré rouge, seulement si nécessaire',y:'area',h:ex('vig')},{k:'preconisations',l:'Préconisations',y:'lignes',h:ex('pre'),sug:()=>({...duRapport('preco'),...sugg('preco',V)})},{k:'docs',l:'Documents remis avec le rapport',y:'multi',o:uniq(V.flatMap(v=>VOL[v].docs))},{k:'autredoc',l:'Autre document remis'},{k:'validepar',l:'Rapport validé par',w:1,y:'equipe',un:1,ch:'Choisir la personne',nul:'Aucun nom'},{k:'datevalid',l:'Date de validation',s:'en couverture',y:'date',w:1,r:1}]},FIN]}};
 /* ---------- suggestions : phrases toutes faites (suggestions.js) et phrases tirées des réponses ---------- */
@@ -207,7 +213,7 @@ function champ(o,f,maj=()=>etape()){
 function photos(o,f,cl){const z=h('div',{class:cl}),L=()=>o[f.k]??=[];
   const add=async fs=>{let ko=0;for(const x of fs){if(f.max&&L().length>=f.max)break;try{L().push(await image(x,f.plan?3000:1600))}catch{ko++}}dessin();change();if(ko)toast(pl(ko,'fichier')+' illisible'+(ko>1?'s':'')+' : utilise une image JPG ou PNG.')};
   const dessin=()=>{const l=L();z.replaceChildren(lib(f)||'',h('div',{class:'ph'},l.map((p,i)=>{const c=h(f.com?'textarea':'input',{type:f.com?null:'text',rows:f.com?2:null,placeholder:f.cap||'Légende','aria-label':(f.com?'Commentaire':'Légende')+' de la photo '+(i+1),oninput:e=>{p.cap=e.target.value;change()}});c.value=p.cap||'';
-      return h('figure',{},h('img',{src:url(p.blob),alt:p.cap||'Photo '+(i+1)}),f.plan?null:c,h('div',{class:'outils'},i?h('button',{class:'btn s',type:'button',onclick:()=>{l.splice(i-1,0,l.splice(i,1)[0]);dessin();change()}},'Avancer'):null,h('button',{class:'btn s',type:'button',onclick:()=>{l.splice(i,1);dessin();change();toast('Photo retirée.','Annuler',()=>{l.splice(i,0,p);dessin();change()})}},'Retirer')))}),
+      return h('figure',{},h('img',{src:url(p.blob),alt:p.cap||'Photo '+(i+1)}),c,h('div',{class:'outils'},i?h('button',{class:'btn s',type:'button',onclick:()=>{l.splice(i-1,0,l.splice(i,1)[0]);dessin();change()}},'Avancer'):null,h('button',{class:'btn s',type:'button',onclick:()=>{l.splice(i,1);dessin();change();toast('Photo retirée.','Annuler',()=>{l.splice(i,0,p);dessin();change()})}},'Retirer')))}),
       !f.max||l.length<f.max?h('div',{class:'dep',ondragover:e=>{e.preventDefault();e.currentTarget.classList.add('sur')},ondragleave:e=>e.currentTarget.classList.remove('sur'),ondrop:e=>{e.preventDefault();add([...e.dataTransfer.files])}},h('div',{},f.plan?'Ajouter le plan':f.max===1?'Ajouter la photo':'Ajouter des photos',h('small',{},f.plan?'Image JPG ou PNG':'Photo ou fichier')),h('input',{type:'file',accept:'image/*',multiple:!f.max,'aria-label':'Ajouter : '+f.l,onchange:e=>add([...e.target.files])})):null))};
   dessin();return z}
 /* intervenants : rangés par entité ; les noms ajoutés restent sur cet appareil */
