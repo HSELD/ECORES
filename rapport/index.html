@@ -130,7 +130,7 @@ fieldset{border:0;margin:0;padding:0}.ch{display:flex;flex-wrap:wrap;gap:8px}
 #sortie{margin-top:24px;padding:20px;border-radius:14px;background:var(--y);color:#1d1d1b;display:grid;gap:12px}#sortie .btn{background:#1d1d1b;color:#fff;border-color:#1d1d1b;justify-self:start}#sortie p{font-size:15px;overflow-wrap:anywhere}
 aside{position:sticky;top:20px}aside p{font-size:14px;color:var(--mute);margin-top:8px}
 .a4{aspect-ratio:210/297;background:#fff;color:#1d1d1b;border:1px solid #cfcab9;border-left:6px solid var(--y);display:flex;flex-direction:column;font-size:8px;line-height:1.35;overflow:hidden}
-.a4 .lg{display:flex;justify-content:space-between;align-items:center;margin:9px 12px 7px}.a4 .lg img:first-child{width:36%}.a4 .lg img+img{width:56%}.a4>img{width:100%;aspect-ratio:1.9;object-fit:cover}
+.a4 .lg{display:flex;justify-content:space-between;align-items:center;margin:9px 12px 7px}.a4 .lg img:first-child{width:36%}.a4 .lg img+img{width:56%}.a4>img{width:100%;aspect-ratio:1.68;object-fit:cover}
 .a4 .n{border-top:3px solid var(--y);padding:8px 14px 2px}.a4 .n i{font-style:normal;font-weight:700;text-transform:uppercase;color:#56700f;display:block;font-size:7px}.a4 .n b{display:block;font-size:14px;line-height:1.25}
 .a4 dl{display:grid;grid-template-columns:1.6fr 1fr 1.1fr;gap:9px 6px;margin:auto 14px 34px}.a4 dl div{border-left:2px solid var(--y);padding-left:5px;overflow-wrap:anywhere}.a4 ul{margin:3px 0 0;padding-left:11px}.a4 li::marker{color:var(--y)}.a4 dl p{margin:0;font-size:8px;color:inherit}.a4 dl b{font-weight:700;color:#56700f;font-size:7px}.a4 dt{font-weight:700;color:#56700f;font-size:7px}.a4 dd{margin:0}
 .pers{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:8px}.pers li{display:flex;align-items:center;min-height:44px;padding-left:15px;border-radius:22px;background:var(--y);color:#1d1d1b;font-weight:600;font-size:15px}.pers button{width:44px;height:44px;border:0;background:none;font-size:20px;line-height:1;cursor:pointer}
@@ -159,6 +159,8 @@ input:not([type=checkbox],[type=radio],[type=file]):focus,textarea:focus,select:
 .av .deroule{width:auto;flex:none}.sg{display:grid;gap:8px;margin-top:8px}.sg .carte{margin:0}.sg .dans{display:grid}.sg>p{color:var(--mute)}.sg>.btn{justify-self:start}
 .sg .dans button{display:flex;gap:12px;align-items:baseline;min-height:46px;padding:9px 10px;border:0;border-top:1px solid var(--line);background:none;text-align:left;font-size:15px;line-height:1.4;cursor:pointer}.sg .dans button::before{content:"+";flex:none;width:14px;text-align:center;font-weight:600}
 .sg .dans button:hover{background:var(--yi)}.sg .dans button[aria-pressed=true]{background:var(--y);color:#1d1d1b}.sg .dans button[aria-pressed=true]::before{content:"✓"}
+.sg .dans button:hover{background:#fff}.sg .dans button[aria-pressed=true]{background:var(--jaune-pale);border-radius:8px;box-shadow:inset 0 0 0 1px var(--encre)}
+.ob input:not([type=checkbox],[type=radio],[type=file]),.ob select{font-size:16px;padding:10px}@media(min-width:561px){.ob{grid-template-columns:72px minmax(0,1.25fr) minmax(0,1fr) 44px}}
 </style>
 <main id="redac" hidden><div class="w"><nav id="etapes" aria-label="Étapes du rapport"></nav><section id="q"></section><aside aria-label="Aperçu de la couverture"><div class="a4" id="a4"></div><p>Aperçu de la couverture</p></aside></div></main>
 <div id="toast" hidden role="status"></div>
