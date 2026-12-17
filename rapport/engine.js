@@ -27,9 +27,10 @@ const Trame = (() => {
   }
   const iso=v=>/^\d{4}-\d\d-\d\d$/.test(v||'')?v.split('-').reverse().join('/'):'';
 
-  async function build(type,data,fill,step=()=>{}){
+  async function build(data,conf,step=()=>{}){
+    const V=conf.vols;
     step('Ouverture de la trame…');
-    const tr=await get('t/'+type+'.json','json'),P=new DOMParser,S=new XMLSerializer;
+    const tr=await get('t/uni.json','json'),P=new DOMParser,S=new XMLSerializer;
     const doc=P.parseFromString(tr.parts['word/document.xml'],'application/xml'),heads={};
     for(const n of Object.keys(tr.parts))if(/^word\/(header|footer)\d\.xml$/.test(n))heads[n]=P.parseFromString(tr.parts[n],'application/xml');
     const media=[],seen=new Map;
@@ -44,36 +45,54 @@ const Trame = (() => {
       if(sr&&(sr[0]||sr[1])){const q=doc.createElementNS(A,'a:srcRect'),k=v=>Math.round(v*100000);q.setAttribute('l',k(sr[0]));q.setAttribute('r',k(sr[0]));q.setAttribute('t',k(sr[1]));q.setAttribute('b',k(sr[1]));b.after(q)}
       c.getElementsByTagNameNS(WP,'docPr')[0].setAttribute('descr',clean(alt||p.cap||'Photo'));
     };
+    const clearPlan=(b,keep)=>{const p=[...b.getElementsByTagNameNS(W,'tbl')].at(-1),g=[...kid(p,'tblGrid').children],c=[...p.getElementsByTagNameNS(W,'tc')];for(let i=1;i<c.length;i+=2)if(!keep(c[i].textContent))for(const n of [c[i-1],c[i],g[i-1],g[i]])n.remove();const w=[...kid(p,'tblGrid').children].reduce((s,q)=>s+ +q.getAttributeNS(W,'w'),0);kid(kid(p,'tblPr'),'tblW').setAttributeNS(W,'w:w',w)};
     const pairs=(scope,list,caption)=>{const L=[];for(let i=0;i<list.length;i+=2)L.push([list[i],list[i+1]]);
       repeat(scope,'photos',L,(n,[a,b],i)=>['a','b'].forEach((k,j)=>{const p=[a,b][j];if(p){photo(n,'photo.'+k,p,[8.55,6]);put(n,'legende-'+k,p.cap||caption(i*2+j,p))}else emptyCell(up(one(n,'photo.'+k),'tc'))}))};
-    const api={doc,W,all,one,up,put,check,bloc,drop,repeat,photo,pairs,emptyCell,iso,text,E,tag,
+    const api={doc,clearPlan,W,all,one,up,put,check,bloc,drop,repeat,photo,pairs,emptyCell,iso,text,E,tag,
       keepRows:(prefix,keep)=>{for(const s of [...doc.getElementsByTagNameNS(W,'sdt')]){const t=tag(s);if(t.startsWith(prefix)){const on=keep.includes(t.slice(prefix.length));on?check(doc,t,true):up(s,'tr').remove()}}}};
     step('Remplissage des champs…');
     // champs liés : document, en-têtes et bloc de données Word
-    const cx=P.parseFromString(tr.parts['customXml/item1.xml'],'application/xml'),dates=['date','emission'],need=['client','affaire','site','date','mission','equipe'];
+    const cx=P.parseFromString(tr.parts['customXml/item1.xml'],'application/xml'),dates=['date','emission'],need=['client','affaire','site','date','equipe'];
     for(const n of [...cx.documentElement.children]){
-      const k=n.localName;if(k==='titre')continue;let v=clean(data[k]).trim().replace(/\n+/g,', ');
+      const k=n.localName;let v=k==='titre'?conf.titre:clean(data[k]).trim().replace(/\n+/g,', ');
       const shown=dates.includes(k)?iso(v):v;
       if(!shown){if(need.includes(k)||dates.includes(k))continue;if(k.startsWith('tel')){put(doc,k,'',null);continue}v='—'}
       n.textContent=v;for(const d of [doc,...Object.values(heads)])put(d,k,shown||v);
     }
-    fill(api,data);if(!data.techniques?.length)drop(doc,'materiel');
-    for(const i of [1,2])if(!clean(data['contact'+i]).trim()&&!clean(data['tel'+i]).trim())emptyCell(up(one(doc,'contact'+i),'tc'));
+    // une puce par prestation en couverture
+    const puces=(t,l)=>{const m=up(one(doc,t),'p');let at=m;l.forEach((x,i)=>{const n=i?m.cloneNode(true):m;if(i){at.after(n);at=n}text(one(n,t),x)})};
+    if(conf.puces.length)puces('puce',conf.puces);
+    for(const v of ['det','itv','inst'])if(!V.includes(v))for(const p of ['v.','r.','x.'])drop(doc,p+v);
+    for(const v of V.slice(1))drop(doc,'obl.'+v);
+    const tech=V.flatMap(v=>data['tech_'+v]||[]).map(conf.slug);
+    api.keepRows('case.tech.',tech);for(const v of V)if(!data['tech_'+v]?.length)drop(bloc(doc,'v.'+v),'materiel');
+    for(const v of V){const S=bloc(doc,'v.'+v),X=bloc(doc,'x.'+v);conf.fills[v](api,data,S,X);
+      if(V.length>1){const h=[...S.getElementsByTagNameNS(W,'t')][0];h.textContent=conf.noms[v]+' : '+(v==='inst'?'conditions et méthodes':'cadre et méthodes')}
+      const fl=one(X,'facteurs-limitants'),q=clean(data['limites_'+v]).trim();if(q)text(fl,/[.!?…]$/.test(q)?q:q+'.');else{let p=fl.previousSibling;while(p&&p.localName!=='r')p=p.previousSibling;p?.remove();fl.remove()}}
+    if(!['contact1','tel1','contact2','tel2'].some(k=>clean(data[k]).trim()))drop(doc,'contacts');else for(const i of [1,2])if(!clean(data['contact'+i]).trim()&&!clean(data['tel'+i]).trim())emptyCell(up(one(doc,'contact'+i),'tc'));
+    put(doc,'entite-intervenante',data.entite,'keep');
+    // bas de page de l'entité choisie
+    for(const d of Object.values(heads))for(const s of [...d.getElementsByTagNameNS(W,'sdt')].filter(x=>tag(x).startsWith('ent.'))){
+      const k=tag(s).slice(4),v=k==='jur1'?(conf.pied.jur&&'  —  '+conf.pied.jur):conf.pied[k];
+      if(v){text(s,v);s.replaceWith(...ct(s).childNodes)}else if(k==='jur')up(s,'p').remove();else s.remove()}
     put(doc,'valide-par',data.validepar,'keep');put(doc,'date-de-validation',iso(data.datevalid),'keep');
+    // tableau des réseaux présents, en tête de la page de conclusion
+    if(conf.reseaux.length){repeat(doc,'synthese-reseaux',conf.reseaux,(n,x)=>{n.getElementsByTagNameNS(W,'shd')[0].setAttributeNS(W,'w:fill',x.co.slice(1).toUpperCase());put(n,'reseau-present',x.nom);put(n,'inspecte',x.insp);put(n,'detecte-en-synthese',x.det)});bloc(doc,'titre-conclusion').getElementsByTagNameNS(W,'pageBreakBefore')[0]?.remove()}else drop(doc,'synthese-reseaux');
     // conclusion et sections communes
     const t=k=>clean(data[k]).trim();
     if(t('objet'))put(doc,'objet',t('objet'));else drop(doc,'objet');
+    // la synthèse tient sur une page : les photos se réduisent quand le texte s'allonge
+    const nl=(k,n)=>clean(data[k]).split('\n').reduce((s,l)=>s+Math.max(1,Math.ceil(l.length/n)),0),haut=Math.max(3.8,6-.5*Math.max(0,nl('objet',88)+nl('client',30)+nl('equipe',30)+nl('site',75)-8));
     const vu=(data.vue||[])[0],zo=(data.zone||[])[0],bv=bloc(doc,'vue');
-    if(!vu&&!zo)bv.remove();else for(const [k,p,c] of [['a',vu,'Vue d’ensemble du site'],['b',zo,'Zone d’intervention']])if(p){photo(bv,'photo.'+k,p,[8.55,6],{crop:k==='a'});put(bv,'legende-'+k,p.cap||c)}else emptyCell(up(one(bv,'photo.'+k),'tc'));
-    if(!t('autredoc')){one(doc,'case.autre-doc')?.remove();one(doc,'autre-document')?.remove()}else{check(doc,'case.autre-doc',true);put(doc,'autre-document',t('autredoc'))}
-    const fl=one(doc,'facteurs-limitants');if(t('limites'))text(fl,/[.!?…]$/.test(t('limites'))?t('limites'):t('limites')+'.');else{let p=fl.previousSibling;while(p&&p.localName!=='r')p=p.previousSibling;p?.remove();fl.remove()}
+    if(!vu&&!zo)bv.remove();else for(const [k,p,c] of [['a',vu,'Vue d’ensemble du site'],['b',zo,'Zone d’intervention']])if(p){photo(bv,'photo.'+k,p,[8.55,haut],{crop:k==='a'});put(bv,'legende-'+k,p.cap||c)}else emptyCell(up(one(bv,'photo.'+k),'tc'));
+    const dr=[...(data.docs||[]),t('autredoc')].filter(Boolean);if(dr.length)put(doc,'documents-remis',dr.join('  ·  '));else up(one(doc,'documents-remis'),'tr').remove();
     put(doc,'conclusion',t('conclusion'),'keep');
     if(t('vigilance'))put(doc,'vigilance',t('vigilance'));else drop(doc,'vigilance');
     const pre=(data.preconisations||[]).map(x=>clean(x.t).trim()).filter(Boolean),bp=bloc(doc,'preconisations');
     if(!pre.length)bp.remove();else{const ps=all(bp,'preconisation').map(s=>up(s,'p')),m=ps[0].cloneNode(true),ref=ps[0].previousSibling;ps.forEach(p=>p.remove());let at=ref;for(const x of pre){const n=m.cloneNode(true);text(one(n,'preconisation'),x);at.after(n);at=n}}
-    const plan=(data.plan||[])[0],bl=bloc(doc,'plan'),body=doc.documentElement.firstElementChild;
-    if(plan)photo(bl,'photo.plan',plan,[25.7,11.8],{crop:false,alt:'Plan'});
-    else{const sp=bl.getElementsByTagNameNS(W,'sectPr')[0];bl.remove();body.lastElementChild.replaceWith(sp);const p=E(doc,'p'),pp=E(doc,'pPr'),st=E(doc,'pStyle');st.setAttributeNS(W,'w:val','Espace');pp.append(st);p.append(pp);sp.before(p)}
+    const bl=bloc(doc,'plans'),body=doc.documentElement.firstElementChild;let nbp=0;
+    for(const v of ['det','itv','inst']){const b=bloc(bl,'plan.'+v),p=V.includes(v)&&(data['plan_'+v]||[])[0];if(!p){b.remove();continue}photo(b,'photo.plan',p,[25.7,11.8],{crop:false,alt:'Plan'});conf.legende?.[v]&&clearPlan(b,conf.legende[v](data));if(!nbp++)b.getElementsByTagNameNS(W,'pageBreakBefore')[0]?.remove()}
+    if(!nbp){const sp=bl.getElementsByTagNameNS(W,'sectPr')[0];bl.remove();body.lastElementChild.replaceWith(sp);const p=E(doc,'p'),pp=E(doc,'pPr'),st=E(doc,'pStyle');st.setAttributeNS(W,'w:val','Espace');pp.append(st);p.append(pp);sp.before(p)}
     for(let s;(s=[...doc.getElementsByTagNameNS(W,'sdt')].find(x=>tag(x).startsWith('bloc.')));)s.replaceWith(...ct(s).childNodes);
     let id=2000;for(const d of [doc,...Object.values(heads)]){for(const s of d.getElementsByTagNameNS(W,'sdt'))kid(pr(s),'id')?.setAttributeNS(W,'w:val',++id);for(const q of d.getElementsByTagNameNS(WP,'docPr'))q.setAttribute('id',++id);for(const q of d.getElementsByTagNameNS(PIC,'cNvPr'))q.setAttribute('id',++id)}
     step('Ajout des photos…');
@@ -82,7 +101,8 @@ const Trame = (() => {
     out['word/_rels/document.xml.rels']=out['word/_rels/document.xml.rels'].replace('</Relationships>',media.map(m=>`<Relationship Id="${m.id}" Type="${RN}/image" Target="media/${m.name}"/>`).join('')+'</Relationships>');
     out['docProps/core.xml']=out['docProps/core.xml'].replace(/(<dcterms:(created|modified)[^>]*>)[^<]*/g,(_,a)=>a+new Date().toISOString().slice(0,19)+'Z');
     for(const n of Object.keys(out).sort((a,b)=>(b==='[Content_Types].xml')-(a==='[Content_Types].xml')))zip.file(n,out[n],{createFolders:false});
-    await Promise.all(Object.entries(tr.bin).map(async([n,u])=>zip.file(n,await get(u),{compression:'STORE',createFolders:false})));
+    out['docProps/core.xml']=out['docProps/core.xml'].replace(/<dc:title>[^<]*/,'<dc:title>'+conf.titre);
+    await Promise.all(Object.entries({...tr.bin,'word/media/cover.jpg':conf.img}).map(async([n,u])=>zip.file(n,await get(u),{compression:'STORE',createFolders:false})));
     for(const f of tr.fonts){const b=new Uint8Array((await get(f.src)).slice(0)),k=f.key.replace(/-/g,'').match(/../g).map(x=>parseInt(x,16)).reverse();for(let i=0;i<32;i++)b[i]^=k[i%16];zip.file(f.path,b,{createFolders:false})}
     for(const m of media)zip.file('word/media/'+m.name,m.blob,{compression:'STORE',createFolders:false});
     step('Création du fichier Word…');

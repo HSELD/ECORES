@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Éditer un rapport | ECORES</title>
-<meta name="claude:search" content="Outil de rédaction de rapports d’intervention ECORES Réseau. On choisit la trame (détection de réseaux, inspection vidéo, contrôle d’installation), on répond aux questions étape par étape, on ajoute photos et plan, puis la page crée le rapport Word rempli. Bandeau sombre au titre peint, formulaire guidé, générateur de compte rendu de chantier.">
+<meta name="robots" content="noindex,nofollow">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#161614);--ink:light-dark(#1d1d1b,#f4f2ea);--mute:light-dark(#66625a,#b3aea1);--soft:light-dark(#f6f4ee,#22211e);--line:light-dark(#dcd8ca,#3b3933);--y:#fdcb16;--yi:light-dark(#fff3c4,#463a0d);--red:light-dark(#b3261e,#ff8f85)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -82,30 +82,19 @@ header.bandeau .w{display:block;min-height:0;padding-block:36px 30px}
 
 <style>
 #debut{padding:0 0 64px}.debut__corps{padding-top:clamp(24px,4vw,40px)}
-#debut>p{color:var(--mute);margin:8px 0 24px;max-width:62ch}
-#trames{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
-.tr{display:flex;flex-direction:column;padding:0;border:0;border-radius:14px;overflow:hidden;background:#1d1d1b;color:#fff;text-align:left;cursor:pointer;box-shadow:0 1px 0 var(--line)}
-.tr img{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:50% 20%;display:block;background:#fff3c4;transition:transform .25s}
-.tr:hover img{transform:scale(1.03)}
-.tr span{position:relative;flex:1;background:#1d1d1b;padding:16px 18px 20px;display:block}
-.tr b{display:block;font-size:20px;line-height:1.2}.tr small{display:block;color:var(--y);font-size:14px;margin-top:6px}
+#go{min-height:54px;padding:12px 28px;font-size:18px}
 #encours{margin-top:44px}#encours h2{margin-bottom:6px}
 .rp{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:14px 0;border-top:1px solid var(--line)}
 .rp div{flex:1 1 240px}.rp b{display:block}.rp small{color:var(--mute);font-size:14px}
-@media(max-width:760px){#trames{grid-template-columns:1fr}.tr{flex-direction:row}.tr img{width:38%;aspect-ratio:auto;height:auto;object-position:60% 30%}.tr span{padding:14px}.tr b{font-size:18px}}
+@media(max-width:760px){#go{width:100%}}
 </style>
 <main id="debut">
 <header class="bitume bandeau"><div class="w">
-<h1>Quelle intervention veux-tu rapporter ?</h1>
-<p class="bandeau__sous">Choisis la trame, réponds aux questions, ajoute tes photos. Le rapport Word sort rempli.</p>
+<h1>Rapports d’intervention</h1>
+<p class="bandeau__sous">Coche les prestations, réponds aux questions, ajoute tes photos. Le rapport Word sort rempli.</p>
 <svg class="trait-peint" viewBox="0 0 300 34" aria-hidden="true" focusable="false"><g fill="none" stroke="#FFE81F" stroke-linecap="round" stroke-linejoin="round"><path d="M8 19 C 90 15, 190 22, 270 17" stroke-width="20" opacity=".2" filter="url(#brume)"/><path d="M8 19 C 90 15, 190 22, 270 17" stroke-width="8.5" filter="url(#spray)"/><path d="M252 6.5 L 284 17 L 252 28" stroke-width="7.5" filter="url(#spray)"/></g></svg>
 </div></header>
-<div class="w debut__corps">
-<div id="trames">
-<button class="tr" data-t="det"><img src="a/cover.jpg" alt=""><span><b>Détection de réseaux</b><small>Réseaux, profondeurs, marquage, plan</small></span></button>
-<button class="tr" data-t="itv"><img src="a/cover_itv.jpg" alt=""><span><b>Inspection vidéo</b><small>Tronçons, défauts, avis, images caméra</small></span></button>
-<button class="tr" data-t="inst"><img src="a/cover_inst.jpg" alt=""><span><b>Contrôle d’installation</b><small>Ultrasons, caméra COV, thermographie</small></span></button>
-</div>
+<div class="w debut__corps"><button class="btn y" id="go">Nouveau rapport</button>
 <section id="encours" hidden><h2>Rapports commencés</h2><div id="liste"></div></section>
 </div></main>
 
@@ -133,19 +122,22 @@ fieldset{border:0;margin:0;padding:0}.ch{display:flex;flex-wrap:wrap;gap:8px}
 .carte>.f{margin:0;padding:4px 16px 16px}.outils{display:flex;gap:8px;flex-wrap:wrap}.ajout{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
 .ob{display:grid;grid-template-columns:92px minmax(0,1.3fr) minmax(0,1fr) 44px;gap:8px;padding:10px 0;border-top:1px solid var(--line)}.ob>:nth-child(5){grid-column:1/-2}
 .x{width:44px;height:44px;border:1px solid var(--line);border-radius:9px;background:none;cursor:pointer;font-size:20px;line-height:1}
-.ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}.ph figure{margin:0;display:grid;gap:8px;align-content:start}.ph img{width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:9px;background:#1d1d1b}
+.ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}.ph figure{margin:0;display:grid;gap:8px;align-content:start}.ph textarea{min-height:76px}.ph img{width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:9px;background:#1d1d1b}
 .dep{position:relative;display:grid;place-items:center;text-align:center;min-height:128px;padding:14px;border:2px dashed #d99a00;border-radius:12px;background:var(--yi);cursor:pointer;font-weight:600}.dep small{display:block;font-weight:400;color:var(--mute);font-size:14px}.dep input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.dep.sur{outline:3px solid #d99a00}
 .pas{display:flex;gap:12px;margin-top:32px;justify-content:space-between}
 .av{display:flex;justify-content:space-between;align-items:end;gap:10px}.av .btn{margin-bottom:6px}
-.mq{display:grid;gap:8px;margin-top:12px}.mq button{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;min-height:48px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft);cursor:pointer}.mq u{text-underline-offset:3px;white-space:nowrap}
-#sortie{margin-top:24px;padding:20px;border-radius:14px;background:var(--y);color:#1d1d1b;display:grid;gap:12px}#sortie input{background:#fff;border-color:#1d1d1b}#sortie .btn{background:#1d1d1b;color:#fff;border-color:#1d1d1b;justify-self:start}#sortie p{font-size:15px}
+.mq{display:grid;gap:8px;margin-top:12px}.mq button{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;min-height:48px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft);cursor:pointer}.mq u{flex:none;text-underline-offset:3px;white-space:nowrap}
+#sortie{margin-top:24px;padding:20px;border-radius:14px;background:var(--y);color:#1d1d1b;display:grid;gap:12px}#sortie .btn{background:#1d1d1b;color:#fff;border-color:#1d1d1b;justify-self:start}#sortie p{font-size:15px;overflow-wrap:anywhere}
 aside{position:sticky;top:20px}aside p{font-size:14px;color:var(--mute);margin-top:8px}
 .a4{aspect-ratio:210/297;background:#fff;color:#1d1d1b;border:1px solid #cfcab9;border-left:6px solid var(--y);display:flex;flex-direction:column;font-size:8px;line-height:1.35;overflow:hidden}
-.a4>img:first-child{width:38%;margin:10px 14px 6px}.a4>img+img{width:100%;aspect-ratio:1.9;object-fit:cover}
-.a4 .n{background:#1d1d1b;color:#fff;padding:9px 14px 11px}.a4 .n i{font-style:normal;color:var(--y);display:block;font-size:7px}.a4 .n b{display:block;font-size:14px;line-height:1.25}
-.a4 dl{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:9px 6px;margin:11px 14px}.a4 dl div{border-left:2px solid var(--y);padding-left:5px;overflow-wrap:anywhere}.a4 dt{font-weight:700;color:#866000;font-size:7px}.a4 dd{margin:0}
+.a4 .lg{display:flex;justify-content:space-between;align-items:center;margin:9px 12px 7px}.a4 .lg img:first-child{width:36%}.a4 .lg img+img{width:56%}.a4>img{width:100%;aspect-ratio:1.9;object-fit:cover}
+.a4 .n{border-top:3px solid var(--y);padding:8px 14px 2px}.a4 .n i{font-style:normal;font-weight:700;text-transform:uppercase;color:#56700f;display:block;font-size:7px}.a4 .n b{display:block;font-size:14px;line-height:1.25}
+.a4 dl{display:grid;grid-template-columns:1.6fr 1fr 1.1fr;gap:9px 6px;margin:auto 14px 34px}.a4 dl div{border-left:2px solid var(--y);padding-left:5px;overflow-wrap:anywhere}.a4 ul{margin:3px 0 0;padding-left:11px}.a4 li::marker{color:var(--y)}.a4 dl p{margin:0;font-size:8px;color:inherit}.a4 dl b{font-weight:700;color:#56700f;font-size:7px}.a4 dt{font-weight:700;color:#56700f;font-size:7px}.a4 dd{margin:0}
+.pers{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:8px}.pers li{display:flex;align-items:center;min-height:44px;padding-left:15px;border-radius:22px;background:var(--y);color:#1d1d1b;font-weight:600;font-size:15px}.pers button{width:44px;height:44px;border:0;background:none;font-size:20px;line-height:1;cursor:pointer}
+.deroule{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;border-color:light-dark(#9c978a,#6b675c);border-radius:9px}.deroule::after{content:"";flex:none;width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}.deroule[aria-expanded=true]::after{transform:rotate(225deg)}
+.pan{border:1px solid light-dark(#9c978a,#6b675c);border-radius:12px;padding:10px;margin-top:6px}.pan .carte{margin:0 0 8px}.pan .dans{padding:0 16px 14px}@media(min-width:561px){.qui{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}.d .qui{display:block}}.qui>div{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line)}.qui label{flex:1;display:flex;align-items:center;gap:12px;min-height:46px;cursor:pointer}.qui input{width:20px!important;height:20px;min-height:0;margin:0;accent-color:#d99a00;flex:none}.qui p{color:var(--mute);font-size:15px;padding:6px 0}.qui .x{border:0}
+.neuf{display:flex;gap:8px;margin-top:10px}.neuf input{flex:1}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d1d1b;color:#fff;border:1px solid #6b675c;border-radius:12px;padding:10px 12px 10px 18px;display:flex;gap:14px;align-items:center;z-index:5;width:max-content;max-width:calc(100vw - 32px)}#toast button{min-height:40px;border:0;border-radius:8px;background:var(--y);color:#1d1d1b;font-weight:600;padding:6px 14px;cursor:pointer}
-.tr{border-radius:10px;background:var(--asphalte);box-shadow:none}.tr span{background:var(--asphalte)}.tr b{font-weight:800}.tr small{color:var(--jaune)}
 .rp{border-top-color:var(--trait)}
 #etapes button[aria-current]{background:#FFE29A;color:var(--encre)}
 #etapes .ok i{background:var(--jaune);border-color:var(--encre)}
@@ -158,13 +150,19 @@ input:not([type=checkbox],[type=radio],[type=file]):focus,textarea:focus,select:
 .dep{border:2px dashed var(--jaune);border-radius:10px;background:#FFF8E6}.dep.sur{outline-color:var(--jaune)}
 .mq button{border-radius:10px;background:#fff}
 #sortie{border-radius:10px;background:var(--jaune);color:var(--encre)}#sortie .btn{background:var(--encre);border-color:var(--encre);color:#fff}
-.a4{--y:#fdcb16}
+.a4{--y:#b0cd36}
 #toast{background:var(--encre);border-color:var(--encre);border-radius:12px}#toast button{background:var(--jaune);color:var(--encre)}
+.pan{border-color:var(--trait);border-radius:10px;background:#fff}.pan .carte{background:var(--bg)}.deroule{border-color:#B4BBB6}.pers li{background:var(--jaune-pale);box-shadow:inset 0 0 0 1px var(--encre)}
+.sg .dans button:hover{background:#fff}.sg .dans button[aria-pressed=true]{background:var(--jaune-pale);box-shadow:inset 0 0 0 1px var(--encre);color:var(--encre)}
+.so .btn{flex:none}.sm{margin-top:8px;font-size:15px;color:var(--mute)}.sm:empty{display:none}@media(max-width:560px){.so{flex-direction:column}}
 @media(max-width:1080px){#redac .w{grid-template-columns:minmax(0,1fr);gap:20px;padding-top:0}#etapes{top:0;z-index:3;display:flex;overflow-x:auto;background:var(--bg);margin:0 -16px;padding:10px 16px;border-bottom:1px solid var(--line)}#etapes button{flex:none}aside{display:none}.fin aside{display:block;position:static;max-width:300px}}
 @media(max-width:560px){.f>.d{grid-column:1/-1}.ob{grid-template-columns:72px minmax(0,1fr) 44px}.ob>:nth-child(3){grid-column:1/-2;grid-row:2}.ob>:nth-child(4){grid-column:3;grid-row:1}.ob>:nth-child(5){grid-column:1/-2}.pas .btn{flex:1}}
+.av .deroule{width:auto;flex:none}.sg{display:grid;gap:8px;margin-top:8px}.sg .carte{margin:0}.sg .dans{display:grid}.sg>p{color:var(--mute)}.sg>.btn{justify-self:start}
+.sg .dans button{display:flex;gap:12px;align-items:baseline;min-height:46px;padding:9px 10px;border:0;border-top:1px solid var(--line);background:none;text-align:left;font-size:15px;line-height:1.4;cursor:pointer}.sg .dans button::before{content:"+";flex:none;width:14px;text-align:center;font-weight:600}
+.sg .dans button:hover{background:var(--yi)}.sg .dans button[aria-pressed=true]{background:var(--y);color:#1d1d1b}.sg .dans button[aria-pressed=true]::before{content:"✓"}
 </style>
 <main id="redac" hidden><div class="w"><nav id="etapes" aria-label="Étapes du rapport"></nav><section id="q"></section><aside aria-label="Aperçu de la couverture"><div class="a4" id="a4"></div><p>Aperçu de la couverture</p></aside></div></main>
 <div id="toast" hidden role="status"></div>
-<script src="jszip.min.js" defer></script>
-<script src="engine.js" defer></script><script src="app.js" defer></script>
+<script src="jszip.min.js" defer></script><script src="config.js" defer></script>
+<script src="engine.js" defer></script><script src="suggestions.js" defer></script><script src="app.js" defer></script>
 </body></html>
