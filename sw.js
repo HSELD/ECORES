@@ -1,6 +1,6 @@
 /* Service worker du site ECORES : réseau d'abord (toujours la dernière version),
    copie locale de chaque fichier du site pour un usage hors connexion. */
-const VERSION = 'ecores-site-v1';
+const VERSION = 'ecores-site-v2';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest'])).then(() => self.skipWaiting()));
 });
