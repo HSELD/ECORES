@@ -26,13 +26,13 @@ const ENT={
   'ECORES Drone':{nom:'ECORES DRONE',jur:'',adr:'ECORES Groupe : '+GDN+'  ·  '+GRP,acompleter:1}};
 const GROUPE={nom:'ECORES GROUPE',jur:'SASU au capital de 200 000 €  ·  SIRET 490 655 180 00050',adr:GDN+'  ·  '+GRP};
 const pied=d=>ENT[d.entite]||GROUPE;
-/* annuaire : fourni par le relais aux personnes connectées, jamais écrit dans ce site public */
-let ANNUAIRE=[];const annuaire=l=>{ANNUAIRE=(l||[]).map(([n,e,t])=>({n:String(n),e:'ECORES '+e,t:String(t||'').replace(/\D/g,'').replace(/(\d\d)(?=\d)/g,'$1 ')}))};
+/* site public : aucun nom ni téléphone du personnel ici ; les noms ajoutés restent sur l’appareil */
+const ANNUAIRE=[];
 const EQUIPES=[...Object.keys(ENT),'ECORES Plomberie','ECORES Groupe'];
 
 /* ---------- champs communs ---------- */
 const CHANTIER={k:'chantier',n:'Chantier',t:'Le chantier',p:'Ces informations se placent en couverture, dans la synthèse et en haut des pages.',f:d=>[
-  RELAIS?{k:'affaire',l:'N° d’affaire',y:'soli',r:1}:{k:'affaire',l:'N° d’affaire',r:1,w:1},{k:'client',l:'Client',r:1,w:RELAIS?0:1},
+  {k:'client',l:'Client',r:1,w:1},{k:'affaire',l:'N° d’affaire',r:1,w:1},
   {k:'site',l:'Lieu d’intervention',r:1,h:'Site, adresse, code postal, ville'},
   {k:'date',l:'Date d’intervention',y:'date',r:1,w:1},{k:'attention',l:'À l’attention de',w:1,h:'Destinataire du rapport'},
   {k:'entite',l:'Entité intervenante',y:'choix',r:1,o:Object.keys(ENT)},
@@ -201,32 +201,9 @@ function champ(o,f,maj=()=>etape()){
     return h('div',{class:cl},b?h('div',{class:'av'},lib(f,id),b):lib(f,id),a)}
   if(f.y==='multi'||f.y==='choix'){const m=f.y==='multi',n=nid();return h('fieldset',{class:cl,'aria-label':f.l},lib(f),h('div',{class:'ch'},f.o.map(v=>{const i=h('input',{type:m?'checkbox':'radio',name:n,onchange:e=>{if(m){const s=new Set(o[f.k]||[]);e.target.checked?s.add(v):s.delete(v);set(f.o.filter(x=>s.has(x)))}else set(v);if(f.maj)maj()},onclick:e=>{if(!m&&e.target.dataset.on){e.target.checked=false;delete e.target.dataset.on;set('')}else if(!m){for(const q of document.getElementsByName(n))delete q.dataset.on;e.target.dataset.on=1}}});
       i.checked=m?(o[f.k]||[]).includes(v):o[f.k]===v;if(!m&&i.checked)i.dataset.on=1;return h('label',{},i,h('span',{},f.cs?h('i',{class:'pt',style:'background:'+f.cs[v]}):null,f.lb?.[v]||v))})))}
-  if(f.y==='photos')return photos(o,f,cl);if(f.y==='cartes')return cartes(o,f);if(f.y==='equipe')return equipe(o,f);if(f.y==='lignes')return lignes(o,f);if(f.y==='obs')return observ(o,f);if(f.y==='soli')return solitech(o,f);
+  if(f.y==='photos')return photos(o,f,cl);if(f.y==='cartes')return cartes(o,f);if(f.y==='equipe')return equipe(o,f);if(f.y==='lignes')return lignes(o,f);if(f.y==='obs')return observ(o,f);
   const dlst=f.y==='combo'?nid():null,i=h('input',{id,type:f.y==='date'?'date':f.y==='tel'?'tel':'text',inputmode:f.m,placeholder:f.h,list:dlst,autocomplete:'off','data-k':f.k,oninput:e=>{set(e.target.value);}});i.value=o[f.k]||'';
   return h('div',{class:cl},lib(f,id),i,dlst?h('datalist',{id:dlst},f.o.map(v=>h('option',{value:v}))):null)}
-/* ---------- liaison Solitech : le script Google garde la clé, la page n’envoie que le code d’accès et le n° d’affaire ---------- */
-/* session ouverte sur l’accueil ECORES (même site, même navigateur) */
-const jeton=()=>{try{return JSON.parse(localStorage.getItem('hse-session')||'null')?.jeton||''}catch{return''}};
-async function relais(corps){const j=jeton();if(!j)throw Error('Connecte-toi d’abord à l’appli ECORES, puis réessaie.');let r;try{r=await fetch(RELAIS,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...corps,jeton:j}),signal:AbortSignal.timeout?.(60000)});r=await r.json()}catch{throw Error('Pas de réponse de Solitech. Vérifie ta connexion, puis réessaie.')}
-  if(r.erreur)throw Error(r.erreur);return r}
-/* l’annuaire reste en mémoire sur l’appareil tant que la session est ouverte, pour travailler sans réseau */
-const CLE_ANN='ecores-annuaire';async function chargerAnnuaire(){if(!RELAIS)return;if(!jeton()){try{localStorage.removeItem(CLE_ANN)}catch{}return}
-  try{annuaire(JSON.parse(localStorage.getItem(CLE_ANN)||'[]'))}catch{}
-  try{const r=await relais({action:'annuaire'});annuaire(r.annuaire);localStorage.setItem(CLE_ANN,JSON.stringify(r.annuaire))}catch(e){console.warn('Annuaire :',e.message)}}
-const SOLI={client:'client',site:'lieu et adresse',date:'date',equipe:'intervenants'};
-function solitech(o,f){const id=nid(),i=h('input',{id,type:'text',autocomplete:'off',placeholder:'Tape le numéro, puis Entrée'}),b=h('button',{class:'btn y',type:'button'},'Remplir depuis Solitech'),msg=h('p',{class:'sm',role:'status'}),choix=h('div',{class:'mq'});let fait='',tour=0;i.value=o[f.k]||'';
-  const poser=(a,v)=>{const mis=[],garder=[],avant={...o,soli:{...o.soli}};o.soli??={};
-    const noms=[...new Set((v?.techniciens||a.techniciens||[]).map(n=>ANNUAIRE.find(x=>cle(x.n)===cle(n))?.n||n))],val={client:a.client,site:v?.lieu||a.lieu,date:v?.date,equipe:noms.join(', ')};
-    for(const k in SOLI){const n=val[k],x=String(o[k]||'').trim();if(!n||x===n)continue;if(x&&x!==o.soli[k]){garder.push(SOLI[k]);continue}o[k]=n;o.soli[k]=n;mis.push(SOLI[k])}
-    const abs=Object.keys(SOLI).filter(k=>!val[k]&&!String(o[k]||'').trim()).map(k=>SOLI[k]);change();etape();
-    const m=document.querySelector('.sm');if(m)m.textContent=[(mis.length?'Rempli depuis Solitech : '+et(mis):'Rien à remplir')+'.',garder.length&&'Gardé comme tu l’as écrit : '+et(garder)+'.',abs.length&&'Absent de Solitech : '+et(abs)+'.',a.alerte].filter(Boolean).join(' ');
-    if(mis.length)toast('Champs remplis.','Annuler',()=>{for(const k in SOLI)o[k]=avant[k];o.soli=avant.soli;change();etape()})};
-  const liste=(t,l,g)=>{msg.textContent=t;choix.replaceChildren(...l.map(x=>h('button',{type:'button',onclick:()=>{choix.replaceChildren();x.go()}},x.t,h('u',{},'Choisir'))))};
-  const prendre=a=>{const V=a.interventions||[];if(V.length<2)return poser(a,V[0]);liste('Cette affaire a '+V.length+' interventions. Laquelle ?',V.map(v=>({t:[Trame.iso(v.date)||'Sans date',v.titre,v.techniciens.join(', ')].filter(Boolean).join(' · '),go:()=>poser(a,v)})))};
-  const chercher=async()=>{const n=i.value.trim();if(!n){msg.textContent='Tape d’abord le n° d’affaire.';return i.focus()}if(b.disabled&&fait===n)return;fait=n;const t=++tour;b.disabled=true;choix.replaceChildren();msg.textContent='Recherche dans Solitech…';
-    try{const r=await relais({action:'affaire',numero:n});if(t!==tour)return;const A=r.affaires;if(!A.length)msg.textContent='Aucune affaire trouvée avec ce numéro. Tu peux remplir à la main.';else if(A.length<2)prendre(A[0]);else liste('Plusieurs affaires correspondent. Laquelle ?',A.map(a=>({t:[a.ref,a.client,a.titre].filter(Boolean).join(' · '),go:()=>prendre(a)})))}catch(e){if(t===tour){msg.textContent=e.message;fait=''}}if(t===tour)b.disabled=false};
-  i.addEventListener('input',()=>{o[f.k]=i.value;change()});i.addEventListener('change',()=>{if(i.value.trim()&&i.value.trim()!==fait)chercher()});i.addEventListener('keydown',k=>{if(k.key==='Enter'){k.preventDefault();if(i.value.trim()!==fait)chercher()}});b.onclick=()=>{if(i.value.trim()!==fait||!b.disabled)chercher()};
-  return h('div',{},lib(f,id),h('div',{class:'neuf so'},i,b),msg,choix)}
 function photos(o,f,cl){const z=h('div',{class:cl}),L=()=>o[f.k]??=[];
   const add=async fs=>{let ko=0;for(const x of fs){if(f.max&&L().length>=f.max)break;try{L().push(await image(x,f.plan?3000:1600))}catch{ko++}}dessin();change();if(ko)toast(pl(ko,'fichier')+' illisible'+(ko>1?'s':'')+' : utilise une image JPG ou PNG.')};
   const dessin=()=>{const l=L();z.replaceChildren(lib(f)||'',h('div',{class:'ph'},l.map((p,i)=>{const c=h(f.com?'textarea':'input',{type:f.com?null:'text',rows:f.com?2:null,placeholder:f.cap||'Légende','aria-label':(f.com?'Commentaire':'Légende')+' de la photo '+(i+1),oninput:e=>{p.cap=e.target.value;change()}});c.value=p.cap||'';
@@ -309,8 +286,8 @@ async function accueil(){if(cur)await sauver();cur=null;$('#redac').hidden=true;
   $('#liste').replaceChildren(...l.map(r=>{let arme=0;migrer(r);const x=h('button',{class:'btn s',type:'button',onclick:async e=>{if(!arme){arme=1;e.target.textContent='Confirmer la suppression';setTimeout(()=>{arme=0;x.textContent='Supprimer'},4000);return}await jeter(r.id);accueil()}},'Supprimer');
     return h('div',{class:'rp'},h('div',{},h('b',{},[r.d.client,r.d.affaire].filter(Boolean).join(' · ')||'Sans nom'),h('small',{},vols(r.d).map(v=>NOMS[v]).join(', ')+', modifié le '+new Date(r.maj).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}))),h('button',{class:'btn s y',type:'button',onclick:()=>ouvre(r)},'Reprendre'),x)}))}
 function ouvre(r){cur=migrer(r);$('#debut').hidden=true;$('#redac').hidden=false;$('#accueil').hidden=false;etape(r.pas||0);scrollTo(0,0)}
-function nouveau(){const c=memo();for(const i of [1,2]){const x=ANNUAIRE.find(x=>cle(x.n)===cle(c['contact'+i]||''));if(x){c['contact'+i]=x.n;if(x.t)c['tel'+i]=x.t}}ouvre({id:gid(),maj:Date.now(),pas:0,d:{prest:[],contact1:c.contact1||'',tel1:c.tel1||'',contact2:c.contact2||'',tel2:c.tel2||'',equipe:c.equipe||'',soli:{equipe:c.equipe||''}}})}
+function nouveau(){const c=memo();for(const i of [1,2]){const x=ANNUAIRE.find(x=>cle(x.n)===cle(c['contact'+i]||''));if(x){c['contact'+i]=x.n;if(x.t)c['tel'+i]=x.t}}ouvre({id:gid(),maj:Date.now(),pas:0,d:{prest:[],contact1:c.contact1||'',tel1:c.tel1||'',contact2:c.contact2||'',tel2:c.tel2||'',equipe:c.equipe||''}})}
 $('#go').onclick=nouveau;$('#accueil').onclick=accueil;
 addEventListener('pagehide',()=>{if(cur)sauver()});
-(async()=>{base=await ouvrir();chargerAnnuaire();accueil()})();
+(async()=>{base=await ouvrir();accueil()})();
 }
