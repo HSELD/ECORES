@@ -64,6 +64,16 @@ const SUG={
   'Télécom, fibre':['Informer l’opérateur avant les travaux à proximité.'],
   'Inspection vidéo':['Réparer ponctuellement le défaut relevé.','Réhabiliter le tronçon par chemisage.','Remplacer le tronçon.','Réaliser un essai d’étanchéité.','Programmer une nouvelle inspection après travaux.'],
   'Installation':['Réparer les anomalies de priorité 1 sans attendre.','Planifier la réparation des anomalies de priorité 2.','Programmer un nouveau contrôle après réparation.','Réaliser un contrôle annuel des installations.']}};
+
+/* suggestions du tableau Google (onglet « Suggestions ») : elles remplacent les suggestions intégrées */
+const SUG_DEFAUT=JSON.parse(JSON.stringify(SUG)),ONG_DEFAUT={};for(const k in SUG)ONG_DEFAUT[k]=Object.keys(SUG[k]);
+const QUESTION_SUG={'besoin du client':'objet','facteurs limitants':'lim','facteur limitant':'lim','point de vigilance':'vig','points de vigilance':'vig','preconisations':'pre','preconisation':'pre'};
+function suggestionsTableau(){let l=null;try{if(localStorage.getItem('hse-session'))l=JSON.parse(localStorage.getItem('hse-contenu')||'{}')?.suggestions}catch{}
+  const n={objet:{},lim:{},vig:{},pre:{}};let vu=false;
+  if(Array.isArray(l))for(const x of l){const q=String(x&&x.question||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(),k=QUESTION_SUG[q],t=String(x&&x.texte||'').trim();
+    if(!k||!t)continue;vu=true;const o=String(x.onglet||'').trim()||'Général';(n[k][o]=n[k][o]||[]).includes(t)||n[k][o].push(t)}
+  for(const k in n)SUG[k]=vu?n[k]:JSON.parse(JSON.stringify(SUG_DEFAUT[k]))}
+suggestionsTableau();addEventListener('storage',e=>{if(!e.key||/^hse-(session|contenu)$/.test(e.key))suggestionsTableau()});
 const ONG={det:['Réseaux'],itv:['Inspection vidéo'],inst:['Installation'],'':['Recherche de fuite']};
 const RTAB={electricite:'Électricité',gaz:'Gaz / hydrocarbures',eau:'Eau potable',assainissement:'Assainissement',telecom:'Télécom, fibre'};
 /* onglets proposés selon les prestations cochées ; les réseaux du chantier passent en premier */
@@ -71,9 +81,10 @@ const onglets=(cle,v)=>{const d=cur.d,V=vols(d),S=SUG[cle],T=new Set;
   if(cle==='objet'){(d.prest||[]).forEach(p=>(ONG[PREST[p]]||[]).forEach(t=>T.add(t)));Object.keys(S).forEach(t=>T.add(t))}
   else if(cle==='lim'){if(v==='det')['Accès','Sol et terrain','Réseaux','Météo'].forEach(t=>T.add(t));if(v==='itv')['Accès','Inspection vidéo','Météo'].forEach(t=>T.add(t));if(v==='inst')['Accès','Installation','Météo'].forEach(t=>T.add(t));if(!T.size)Object.keys(S).forEach(t=>T.add(t))}
   else{T.add('Général');const ici=[...new Set((d.reseaux||[]).map(x=>RTAB[x.c]).filter(Boolean))];if(V.includes('itv'))ici.push('Assainissement');ici.forEach(t=>T.add(t));if(V.includes('itv'))T.add('Inspection vidéo');if(V.includes('inst'))T.add('Installation');Object.values(RTAB).forEach(t=>T.add(t))}
-  return [...T].filter(t=>S[t])};
+  Object.keys(S).forEach(t=>{if(!(ONG_DEFAUT[cle]||[]).includes(t))T.add(t)});
+  return [...T].filter(t=>S[t]&&S[t].length)};
 const ongletVu={};
-function suggestions(f,a_,bascule){const cle=f.sug,tabs=onglets(cle,f.vol),pid=nid(),z=h('details',{class:'sug'}),tl=h('div',{class:'tabs',role:'tablist','aria-label':'Types de suggestions'}),pan=h('div',{role:'tabpanel',id:pid});
+function suggestions(f,a_,bascule){if(!onglets(f.sug,f.vol).length)return document.createElement('span');const cle=f.sug,tabs=onglets(cle,f.vol),pid=nid(),z=h('details',{class:'sug'}),tl=h('div',{class:'tabs',role:'tablist','aria-label':'Types de suggestions'}),pan=h('div',{role:'tabpanel',id:pid});
   let cur_=ongletVu[f.k]&&tabs.includes(ongletVu[f.k])?ongletVu[f.k]:tabs[0];
   const dessin=()=>{tl.replaceChildren(...tabs.map(t=>h('button',{type:'button',role:'tab','aria-selected':String(t===cur_),'aria-controls':pid,tabindex:t===cur_?0:-1,onclick:()=>{cur_=ongletVu[f.k]=t;dessin()},onkeydown:e=>{const i=tabs.indexOf(t),j=e.key==='ArrowRight'?i+1:e.key==='ArrowLeft'?i-1:-9;if(j===-9)return;e.preventDefault();cur_=ongletVu[f.k]=tabs[(j+tabs.length)%tabs.length];dessin();tl.querySelector('[aria-selected=true]').focus()}},t)));
     pan.setAttribute('aria-label',cur_);pan.replaceChildren(...SUG[cle][cur_].map(t=>{const on=a_().includes(t);return h('button',{type:'button',class:'pro','aria-pressed':String(on),onclick:()=>{bascule(t);dessin();pan.querySelector('[aria-pressed]')&&[...pan.querySelectorAll('.pro')].find(b=>b.textContent.slice(1).trim()===t)?.focus()}},h('b',{'aria-hidden':'true'},on?'✓':'+'),' ',t)}))};
