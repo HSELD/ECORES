@@ -249,17 +249,26 @@ const donneesIA=()=>{const d=cur.d,out=[],vus=new Set(['conclusion']);let E=[];t
   if(Object.keys(reste).length)out.push('## Autres données\n'+JSON.stringify(reste));return out.join('\n\n')};
 const iaConclusion=f=>new Promise((ok,ko)=>{let base='';try{base=f.auto()||''}catch{}
   const consigne=`Tu rédiges la conclusion d’un rapport d’intervention de la société ECORES (détection et géoréférencement de réseaux enterrés, inspection vidéo de canalisations, contrôle d’installations).
-Analyse l’ensemble des données du rapport ci-dessous, puis écris la conclusion en suivant exactement ce modèle :
+Analyse l’ensemble des données du rapport ci-dessous.
 
-« Nous avons procédé à [la prestation réalisée : l’inspection vidéo, la détection, le géoréférencement, le contrôle…] de [le nombre et la nature de ce qui a été traité : X tronçons, X réseaux, X points…][, lieu ou ouvrage si connu]. [Une à deux phrases de synthèse de l’intervention : les résultats principaux et, s’il y en a, les défauts, anomalies ou limites qui comptent pour le client.] »
+Écris la conclusion en suivant exactement ce plan, en n’utilisant que les faits fournis.
+
+1. Ouverture (1 à 2 phrases) : « Nous avons procédé à » + la prestation réalisée (l’inspection télévisée, la détection et le géoréférencement, le contrôle…) + le nombre et la nature des éléments traités (X tronçons, X réseaux, X points…) + le lieu si connu, puis une très courte synthèse de l’intervention.
+
+2. Paragraphe « ce qui a abouti » : commence par « Sur les X tronçons » (ou « Sur les X réseaux »…), puis indique combien ont été inspectés jusqu’au regard d’arrivée, détectés précisément, ou contrôlés, avec le résultat principal (aucun défaut significatif, défauts relevés et leur gravité, classe de précision, profondeurs…). Regroupe les éléments qui ont le même résultat.
+
+3. Paragraphe « ce qui n’a pas abouti », seulement s’il y en a : une phrase du type « X tronçons n’ont pas pu être inspectés sur toute leur longueur : » (ou « X réseaux n’ont pas pu être détectés : »), puis une ligne par élément concerné, commençant par un tiret, avec son repère et la cause, par exemple :
+- EP1 → EP2 : inspection interrompue à 15 m par un obstacle.
+Si tout a abouti, n’écris pas ce paragraphe.
+
+4. Réponse à la demande du client : un dernier paragraphe qui répond directement au besoin du client tel qu’il est décrit dans le rapport (par exemple : les réseaux sont repérés et peuvent être pris en compte pour les travaux, la canalisation est en bon état, des réparations sont à prévoir…). Si la demande du client n’est pas renseignée, conclus sur ce que les résultats permettent au client de faire.
 
 Règles :
-- français, ton professionnel, à la première personne du pluriel (« nous ») ;
-- la première phrase commence toujours par « Nous avons procédé à » ; s’il y a plusieurs prestations, cite-les dans cette même phrase ;
-- compte toi-même les tronçons, réseaux ou points à partir des données ; si le nombre n’est pas connu, n’en donne pas ;
-- n’utilise que les faits fournis : n’invente aucun réseau, défaut, mesure, profondeur, classe ni chiffre ;
+- français, ton professionnel d’un rapport technique remis au client ;
+- n’invente aucun réseau, tronçon, repère, défaut, mesure, profondeur, classe ni chiffre ; si une information manque, ne l’écris pas ;
+- utilise les repères du rapport (EP1, R2, noms des réseaux…) tels qu’ils sont écrits ;
 - ne détaille pas les préconisations ni le point de vigilance, qui ont leur propre rubrique ;
-- en tout 2 à 3 phrases, 30 à 80 mots, un seul paragraphe, sans titre, sans liste, sans markdown, sans guillemets.
+- texte brut : paragraphes séparés par une ligne vide, tirets simples pour les lignes du paragraphe 3, pas de titre, pas de numéros de plan, pas de gras ni de markdown, pas de formule de politesse.
 Réponds uniquement par le texte de la conclusion.
 ${base?`
 Texte automatique actuel, factuel mais sommaire :
