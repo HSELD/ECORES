@@ -78,7 +78,8 @@ const Trame = (() => {
       if(v){text(s,v);s.replaceWith(...ct(s).childNodes)}else if(k==='jur')up(s,'p').remove();else s.remove()}
     put(doc,'valide-par',data.validepar,'keep');put(doc,'date-de-validation',iso(data.datevalid),'keep');
     // tableau des réseaux présents, en tête de la page de conclusion
-    if(conf.reseaux.length){repeat(doc,'synthese-reseaux',conf.reseaux,(n,x)=>{n.getElementsByTagNameNS(W,'shd')[0].setAttributeNS(W,'w:fill',x.co.slice(1).toUpperCase());put(n,'reseau-present',x.nom);put(n,'presence',x.pres)});}else drop(doc,'synthese-reseaux');
+    if(conf.reseaux.length){const R=conf.reseaux,P=[];for(let q=0;q<R.length;q+=2)P.push([R[q],R[q+1]]);repeat(doc,'synthese-reseaux',P,(n,[a,b])=>{put(n,'reseau-present',a.nom);put(n,'presence',a.pres);put(n,'reseau-present-2',b?b.nom:'',b?undefined:null);put(n,'presence-2',b?b.pres:'',b?undefined:null)})
+}else drop(doc,'synthese-reseaux');
     // synthèse des tronçons inspectés : 4 chiffres sur une ligne
     const si=conf.itvsyn;if(si){const b=bloc(doc,'synthese-itv');[['troncons',si.n],['lineaire-inspecte',si.lin],['sans-defaut',si.ok],['a-surveiller-non-inspecte',si.ko]].forEach(([k,v])=>put(b,'total-'+k,v));}else drop(doc,'synthese-itv');
     if(conf.reseaux.length||si)bloc(doc,'titre-conclusion').getElementsByTagNameNS(W,'pageBreakBefore')[0]?.remove();else drop(doc,'synthese-titre');
@@ -90,7 +91,7 @@ const Trame = (() => {
     const vu=(data.vue||[])[0],zo=(data.zone||[])[0],bv=bloc(doc,'vue');
     if(!vu&&!zo)bv.remove();else for(const [k,p,c] of [['a',vu,'Vue d’ensemble du site'],['b',zo,'Zone d’intervention']])if(p){photo(bv,'photo.'+k,p,[8.55,haut],{crop:k==='a'});put(bv,'legende-'+k,p.cap||c)}else emptyCell(up(one(bv,'photo.'+k),'tc'));
     const dr=[...(data.docs||[]),t('autredoc')].filter(Boolean);if(dr.length)put(doc,'documents-remis',dr.join('  ·  '));else up(one(doc,'documents-remis'),'tr').remove();
-    put(doc,'conclusion',t('conclusion'),'keep');
+    {const c=t('conclusion'),nl=c.split('\n').reduce((s,l)=>s+Math.max(1,Math.ceil(l.length/100)),0);all(doc,'conclusion').forEach(s=>text(s,c+'\n'.repeat(c?Math.max(0,12-nl):11)))};
     if(t('vigilance'))put(doc,'vigilance',t('vigilance'));else drop(doc,'vigilance');
     const pre=(data.preconisations||[]).map(x=>clean(x.t).trim()).filter(Boolean),bp=bloc(doc,'preconisations');
     if(!pre.length)bp.remove();else{const ps=all(bp,'preconisation').map(s=>up(s,'p')),m=ps[0].cloneNode(true),ref=ps[0].previousSibling;ps.forEach(p=>p.remove());let at=ref;for(const x of pre){const n=m.cloneNode(true);text(one(n,'preconisation'),x);at.after(n);at=n}}
