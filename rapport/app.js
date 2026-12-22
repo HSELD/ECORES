@@ -253,7 +253,7 @@ Analyse l’ensemble des données du rapport ci-dessous.
 
 Écris la conclusion en suivant exactement ce plan, en n’utilisant que les faits fournis.
 
-1. Ouverture (1 à 2 phrases) : « Nous avons procédé à » + la prestation réalisée (l’inspection télévisée, la détection et le géoréférencement, le contrôle…) + le nombre et la nature des éléments traités (X tronçons, X réseaux, X points…) + le lieu si connu, puis une très courte synthèse de l’intervention.
+1. Ouverture (1 à 2 phrases) : « Nous avons procédé à » + la prestation réalisée (l’inspection télévisée, la détection et le géoréférencement, le contrôle…) + le nombre et la nature des éléments traités (X tronçons, X réseaux, X points…), puis une très courte synthèse de l’intervention.
 
 2. Paragraphe « ce qui a abouti » : commence par « Sur les X tronçons » (ou « Sur les X réseaux »…), puis indique combien ont été inspectés jusqu’au regard d’arrivée, détectés précisément, ou contrôlés, avec le résultat principal (aucun défaut significatif, défauts relevés et leur gravité, classe de précision, profondeurs…). Regroupe les éléments qui ont le même résultat.
 
@@ -268,6 +268,7 @@ Règles :
 - s’il y a plusieurs prestations, cite-les toutes dans la phrase d’ouverture ;
 - compte toi-même les tronçons, réseaux ou points à partir des données ; si un nombre n’est pas connu, ne le donne pas ;
 - n’invente aucun réseau, tronçon, repère, défaut, mesure, profondeur, classe ni chiffre ; si une information manque, ne l’écris pas ;
+- ne cite jamais le nom du client, l’adresse, la commune ni le lieu de l’intervention : ils figurent déjà ailleurs dans le rapport ;
 - utilise les repères du rapport (EP1, R2, noms des réseaux…) tels qu’ils sont écrits ;
 - ne détaille pas les préconisations ni le point de vigilance, qui ont leur propre rubrique ;
 - texte brut : paragraphes séparés par une ligne vide, tirets simples pour les lignes du paragraphe 3, pas de titre, pas de numéros de plan, pas de gras ni de markdown, pas de formule de politesse.
