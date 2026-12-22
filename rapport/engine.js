@@ -65,9 +65,10 @@ const Trame = (() => {
     const puces=(t,l)=>{const m=up(one(doc,t),'p');let at=m;l.forEach((x,i)=>{const n=i?m.cloneNode(true):m;if(i){at.after(n);at=n}text(one(n,t),x)})};
     if(conf.puces.length)puces('puce',conf.puces);
     for(const v of ['det','itv','inst'])if(!V.includes(v))for(const p of ['v.','r.','x.'])drop(doc,p+v);
-    for(const v of V.slice(1))drop(doc,'obl.'+v);
-    const tech=V.flatMap(v=>data['tech_'+v]||[]).map(conf.slug);
-    api.keepRows('case.tech.',tech);if(!tech.length)drop(doc,'materiels');if(!V.length)drop(doc,'cadre');
+    /* pages cadre fixes : chaque page garde ses obligations */;
+    const TECH_FIXES={det:["detection-electromagnetique", "georadar", "detection-acoustique", "georeferencement"],itv:["camera-poussee", "robot-motorise"]},techInst=V.includes('inst')?(data.tech_inst||[]).map(conf.slug):[],tech=[...V.flatMap(v=>TECH_FIXES[v]||[]),...techInst];
+    api.keepRows('case.tech.',tech);if(!techInst.length)drop(doc,'materiels')
+if(V.includes('det')&&V.includes('itv')){const pi=bloc(doc,'v.itv')?.getElementsByTagNameNS(W,'p')[0],pp=pi&&kid(pi,'pPr');if(pp&&!kid(pp,'pageBreakBefore')){const g=E(doc,'pageBreakBefore');pp.insertBefore(g,pp.firstChild.nextSibling)}};if(!V.length)drop(doc,'cadre');
     for(const v of V){const S=bloc(doc,'v.'+v),X=bloc(doc,'x.'+v);conf.fills[v](api,data,S,X);
       const fl=one(X,'facteurs-limitants'),q=clean(data['limites_'+v]).trim();if(q)text(fl,/[.!?…]$/.test(q)?q:q+'.');else{let p=fl.previousSibling;while(p&&p.localName!=='r')p=p.previousSibling;p?.remove();fl.remove()}}
     if(!['contact1','tel1','contact2','tel2'].some(k=>clean(data[k]).trim()))drop(doc,'contacts');else for(const i of [1,2])if(!clean(data['contact'+i]).trim()&&!clean(data['tel'+i]).trim())emptyCell(up(one(doc,'contact'+i),'tc'));
@@ -97,7 +98,8 @@ const Trame = (() => {
     if(!pre.length)bp.remove();else{const ps=all(bp,'preconisation').map(s=>up(s,'p')),m=ps[0].cloneNode(true),ref=ps[0].previousSibling;ps.forEach(p=>p.remove());let at=ref;for(const x of pre){const n=m.cloneNode(true);text(one(n,'preconisation'),x);at.after(n);at=n}}
     const bl=bloc(doc,'plans'),body=doc.documentElement.firstElementChild;let nbp=0;
     // plan des réseaux : page paysage placée après les résultats de détection ; sans plan, ses sauts de section disparaissent
-    for(const [t,v] of [['plan-mid','det'],['plan-itv-mid','itv']]){const pm=bloc(doc,t),pd=V.includes(v)&&(data['plan_'+v]||[])[0];if(!pm)continue;if(pd){photo(pm,'photo.plan',pd,[25.7,11.8],{crop:false,alt:'Plan'});conf.legende?.[v]&&clearPlan(pm,conf.legende[v](data))}else pm.remove()}
+    for(const [t,v] of [['plan-mid','det'],['plan-itv-mid','itv']]){const pm=bloc(doc,t),pd=V.includes(v)&&(data['plan_'+v]||[])[0];if(!pm)continue;if(pd){photo(pm,'photo.plan',pd,[25.7,11.8],{crop:false,alt:'Plan'})
+if(one(pm,'plan-projection')){if(v==='det'&&clean(data.projection).trim())put(pm,'plan-projection',data.projection);else up(one(pm,'plan-projection'),'p').remove()};conf.legende?.[v]&&clearPlan(pm,conf.legende[v](data))}else pm.remove()}
     for(const v of ['inst']){const b=bloc(bl,'plan.'+v),p=V.includes(v)&&(data['plan_'+v]||[])[0];if(!p){b.remove();continue}photo(b,'photo.plan',p,[25.7,11.8],{crop:false,alt:'Plan'});conf.legende?.[v]&&clearPlan(b,conf.legende[v](data));if(!nbp++)b.getElementsByTagNameNS(W,'pageBreakBefore')[0]?.remove()}
     // la section qui suit le plan des réseaux ne commence pas par la page de couverture
     if(!nbp){const sp=bl.getElementsByTagNameNS(W,'sectPr')[0];bl.remove();body.lastElementChild.replaceWith(sp);const p=E(doc,'p'),pp=E(doc,'pPr'),st=E(doc,'pStyle');st.setAttributeNS(W,'w:val','Espace');pp.append(st);p.append(pp);sp.before(p)}
