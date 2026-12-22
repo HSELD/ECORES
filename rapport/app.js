@@ -264,7 +264,9 @@ Si tout a abouti, n’écris pas ce paragraphe.
 4. Réponse à la demande du client : un dernier paragraphe qui répond directement au besoin du client tel qu’il est décrit dans le rapport (par exemple : les réseaux sont repérés et peuvent être pris en compte pour les travaux, la canalisation est en bon état, des réparations sont à prévoir…). Si la demande du client n’est pas renseignée, conclus sur ce que les résultats permettent au client de faire.
 
 Règles :
-- français, ton professionnel d’un rapport technique remis au client ;
+- français, ton professionnel d’un rapport technique remis au client, à la première personne du pluriel (« nous ») ;
+- s’il y a plusieurs prestations, cite-les toutes dans la phrase d’ouverture ;
+- compte toi-même les tronçons, réseaux ou points à partir des données ; si un nombre n’est pas connu, ne le donne pas ;
 - n’invente aucun réseau, tronçon, repère, défaut, mesure, profondeur, classe ni chiffre ; si une information manque, ne l’écris pas ;
 - utilise les repères du rapport (EP1, R2, noms des réseaux…) tels qu’ils sont écrits ;
 - ne détaille pas les préconisations ni le point de vigilance, qui ont leur propre rubrique ;
