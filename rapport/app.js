@@ -233,6 +233,43 @@ const urls=new WeakMap,url=b=>{if(!urls.has(b))urls.set(b,URL.createObjectURL(b)
 const dansAppli=window.parent!==window,attenteFichiers={};let numFichier=0;
 addEventListener('message',e=>{const d=e.data;if(!dansAppli||e.source!==window.parent||!d||d.ecores!=='fichier-fait')return;const f=attenteFichiers[d.id];if(f){delete attenteFichiers[d.id];f(d)}});
 const viaAppli=(filename,blob)=>new Promise((ok,ko)=>{const id=++numFichier,non=(t,code)=>ko(Object.assign(Error(t),{code}));attenteFichiers[id]=d=>d.ok?ok():non(d.message||'refusé',d.code||'');window.parent.postMessage({ecores:'fichier',id,filename,blob},'*');setTimeout(()=>{if(attenteFichiers[id]){delete attenteFichiers[id];non('pas de réponse','timeout')}},600000)});
+
+/* ---------- conclusion rédigée par l'IA (Claude, via l'appli ECORES) ---------- */
+const attenteIA={};let numIA=0;
+addEventListener('message',e=>{const d=e.data;if(!dansAppli||e.source!==window.parent||!d||d.ecores!=='ia-fait')return;const f=attenteIA[d.id];if(f){delete attenteIA[d.id];f(d)}});
+const netIA=v=>{if(v==null)return;if(typeof v==='string'){v=v.trim();return!v||v.startsWith('data:')||v.length>6000?undefined:v}
+  if(typeof v==='number'||typeof v==='boolean')return v;
+  if(Array.isArray(v)){const a=v.map(netIA).filter(x=>x!==undefined);return a.length?a:undefined}
+  if(typeof v==='object'){const o={};for(const[k,x]of Object.entries(v)){if(/^(photos?|vue|zone|plan_|img|image|sign|blob|src)/i.test(k))continue;const y=netIA(x);if(y!==undefined)o[k]=y}return Object.keys(o).length?o:undefined}};
+const donneesIA=()=>{const d=cur.d,out=[],vus=new Set(['conclusion']);let E=[];try{E=TR().etapes||[]}catch{}
+  for(const e of E){let F=[];try{F=(typeof e.f==='function'?e.f(d):e.f)||[]}catch{}
+    const l=[];for(const q of F){if(!q||!q.k||vus.has(q.k)||q.y==='photos')continue;vus.add(q.k);const v=netIA(d[q.k]);if(v===undefined)continue;l.push('- '+(q.l||q.k)+' : '+(typeof v==='string'?v:JSON.stringify(v)))}
+    if(l.length)out.push('## '+(e.t||e.n||e.k)+'\n'+l.join('\n'))}
+  const reste={};for(const[k,v]of Object.entries(d))if(!vus.has(k)){const y=netIA(v);if(y!==undefined)reste[k]=y}
+  if(Object.keys(reste).length)out.push('## Autres données\n'+JSON.stringify(reste));return out.join('\n\n')};
+const iaConclusion=f=>new Promise((ok,ko)=>{let base='';try{base=f.auto()||''}catch{}
+  const consigne=`Tu rédiges la conclusion d’un rapport d’intervention de la société ECORES (détection et géoréférencement de réseaux enterrés, inspection télévisée de canalisations, contrôle d’installations).
+Analyse l’ensemble des données du rapport ci-dessous, puis écris la conclusion.
+
+Règles :
+- français, ton professionnel d’un rapport technique remis au client, phrases complètes ;
+- n’utilise que les faits fournis : n’invente aucun réseau, défaut, mesure, profondeur, classe ni chiffre ;
+- synthétise ce qui compte pour le client : ce qui a été fait, les résultats principaux (réseaux détectés ou non, classes de précision, profondeurs, défauts ou anomalies et leur gravité), les facteurs limitants et ce qu’ils impliquent ;
+- ne détaille pas les préconisations ni le point de vigilance, qui ont leur propre rubrique : tu peux y renvoyer en une phrase ;
+- 80 à 220 mots, un à trois paragraphes, sans titre, sans liste, sans markdown, sans formule de politesse.
+Réponds uniquement par le texte de la conclusion.
+${f.h?`
+Exemple du style attendu (ne pas recopier les faits) :
+${String(f.h).slice(0,1200)}
+`:''}${base?`
+Texte automatique actuel, factuel mais sommaire :
+${base}
+`:''}
+Données du rapport :
+${donneesIA()}`;
+  const id=++numIA;attenteIA[id]=d=>d.ok&&String(d.text||'').trim()?ok(d.text):ko(Object.assign(Error(d.message||'refusé'),{code:d.code||'vide'}));
+  window.parent.postMessage({ecores:'ia',id,consigne},'*');
+  setTimeout(()=>{if(attenteIA[id]){delete attenteIA[id];ko(Object.assign(Error('pas de réponse'),{code:'timeout'}))}},180000)});
 const telecharger=async(nom,b)=>{const u=URL.createObjectURL(b),a=h('a',{href:u,download:nom});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
 async function image(file,max){
   let b;try{b=await createImageBitmap(file,{imageOrientation:'from-image'})}catch{b=await new Promise((ok,ko)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=()=>ko(Error());i.src=URL.createObjectURL(file)})}
@@ -243,7 +280,11 @@ function champ(o,f,maj=()=>etape()){
   if(!f)return null;if(f.y==='titre')return h('h3',{},f.l);
   const id=nid(),set=v=>{o[f.k]=v;change()},cl=f.w?'d':null;
   if(f.y==='area'){const a=h('textarea',{id,placeholder:f.h,rows:3,oninput:e=>set(e.target.value)});a.value=o[f.k]||'';
-    const b=f.auto&&h('button',{class:'btn s',type:'button',onclick:()=>{const t=f.auto(),old=a.value;if(!t)return toast('Remplis d’abord les résultats.');a.value=t;set(t);if(old.trim()&&old!==t)toast('Texte remplacé.','Annuler',()=>{a.value=old;set(old)})}},'Proposer un texte');
+    const b=f.auto&&h('button',{class:'btn s',type:'button',onclick:async ev=>{const bt=ev.currentTarget,old=a.value;let t='';
+      if(f.k==='conclusion'&&dansAppli){const lib=bt.textContent;bt.disabled=true;bt.textContent='L’IA rédige la conclusion…';toast('L’IA analyse le rapport et rédige la conclusion…');
+        try{t=String(await iaConclusion(f)||'').trim()}catch(x){const c=x&&x.code;if(c&&c!=='indispo')toast(({rate_limited:'L’IA est très demandée ou la limite du jour est atteinte : texte automatique proposé.',not_granted:'IA non autorisée : texte automatique proposé.','ia-config':'L’IA n’est pas encore réglée dans le script Google : texte automatique proposé.',session:'Reconnecte-toi à l’appli pour utiliser l’IA : texte automatique proposé.',reseau:'Pas de réseau : texte automatique proposé.'})[c]||'L’IA n’a pas répondu : texte automatique proposé.')}
+        finally{bt.disabled=false;bt.textContent=lib}}
+      if(!t)t=f.auto();if(!t)return toast('Remplis d’abord les résultats.');a.value=t;set(t);if(old.trim()&&old!==t)toast('Texte remplacé.','Annuler',()=>{a.value=old;set(old)})}},'Proposer un texte');
     const lignesDe=()=>a.value.split('\n').map(x=>x.trim()).filter(Boolean),sg=f.sug&&suggestions(f,lignesDe,t=>{const l=lignesDe(),v=l.includes(t)?l.filter(x=>x!==t):[...l,t];a.value=v.join('\n');set(a.value)});
     return h('div',{class:cl},b?h('div',{class:'av'},lib(f,id),b):lib(f,id),a,sg||null)}
   if(f.y==='multi'||f.y==='choix'){const m=f.y==='multi',n=nid();return h('fieldset',{class:cl,'aria-label':f.l},lib(f),h('div',{class:'ch'},f.o.map(v=>{const i=h('input',{type:m?'checkbox':'radio',name:n,onchange:e=>{if(m){const s=new Set(o[f.k]||[]);e.target.checked?s.add(v):s.delete(v);set(f.o.filter(x=>s.has(x)))}else set(v);if(f.maj)maj()},onclick:e=>{if(!m&&e.target.dataset.on){e.target.checked=false;delete e.target.dataset.on;set('')}else if(!m){for(const q of document.getElementsByName(n))delete q.dataset.on;e.target.dataset.on=1}}});
