@@ -95,7 +95,7 @@ const CHANTIER={k:'chantier',n:'Chantier',t:'Le chantier',p:'Ces informations se
   {k:'client',l:'Client',r:1,w:1},{k:'affaire',l:'N° d’affaire',r:1,w:1},
   {k:'site',l:'Lieu d’intervention',r:1,h:'Site, adresse, code postal, ville'},
   {k:'date',l:'Date d’intervention',y:'date',r:1,w:1},{k:'attention',l:'À l’attention de',w:1,h:'Destinataire du rapport'},
-  {k:'entite',l:'Entité intervenante',y:'choix',r:1,o:Object.keys(ENT)},
+  
   {k:'equipe',l:'Réalisée par',y:'equipe',r:1},
   {y:'titre',l:'Contacts affichés dans le rapport'},
   {k:'contact1',l:'Contact intervention',w:1,y:'equipe',un:1,tel:'tel1'},{k:'tel1',l:'Téléphone',y:'tel',w:1},{k:'contact2',l:'Contact dossier',w:1,y:'equipe',un:1,tel:'tel2'},{k:'tel2',l:'Téléphone',y:'tel',w:1}]};
