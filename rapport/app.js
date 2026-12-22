@@ -248,20 +248,20 @@ const donneesIA=()=>{const d=cur.d,out=[],vus=new Set(['conclusion']);let E=[];t
   const reste={};for(const[k,v]of Object.entries(d))if(!vus.has(k)){const y=netIA(v);if(y!==undefined)reste[k]=y}
   if(Object.keys(reste).length)out.push('## Autres données\n'+JSON.stringify(reste));return out.join('\n\n')};
 const iaConclusion=f=>new Promise((ok,ko)=>{let base='';try{base=f.auto()||''}catch{}
-  const consigne=`Tu rédiges la conclusion d’un rapport d’intervention de la société ECORES (détection et géoréférencement de réseaux enterrés, inspection télévisée de canalisations, contrôle d’installations).
-Analyse l’ensemble des données du rapport ci-dessous, puis écris la conclusion.
+  const consigne=`Tu rédiges la conclusion d’un rapport d’intervention de la société ECORES (détection et géoréférencement de réseaux enterrés, inspection vidéo de canalisations, contrôle d’installations).
+Analyse l’ensemble des données du rapport ci-dessous, puis écris la conclusion en suivant exactement ce modèle :
+
+« Nous avons procédé à [la prestation réalisée : l’inspection vidéo, la détection, le géoréférencement, le contrôle…] de [le nombre et la nature de ce qui a été traité : X tronçons, X réseaux, X points…][, lieu ou ouvrage si connu]. [Une à deux phrases de synthèse de l’intervention : les résultats principaux et, s’il y en a, les défauts, anomalies ou limites qui comptent pour le client.] »
 
 Règles :
-- français, ton professionnel d’un rapport technique remis au client, phrases complètes ;
+- français, ton professionnel, à la première personne du pluriel (« nous ») ;
+- la première phrase commence toujours par « Nous avons procédé à » ; s’il y a plusieurs prestations, cite-les dans cette même phrase ;
+- compte toi-même les tronçons, réseaux ou points à partir des données ; si le nombre n’est pas connu, n’en donne pas ;
 - n’utilise que les faits fournis : n’invente aucun réseau, défaut, mesure, profondeur, classe ni chiffre ;
-- synthétise ce qui compte pour le client : ce qui a été fait, les résultats principaux (réseaux détectés ou non, classes de précision, profondeurs, défauts ou anomalies et leur gravité), les facteurs limitants et ce qu’ils impliquent ;
-- ne détaille pas les préconisations ni le point de vigilance, qui ont leur propre rubrique : tu peux y renvoyer en une phrase ;
-- 80 à 220 mots, un à trois paragraphes, sans titre, sans liste, sans markdown, sans formule de politesse.
+- ne détaille pas les préconisations ni le point de vigilance, qui ont leur propre rubrique ;
+- en tout 2 à 3 phrases, 30 à 80 mots, un seul paragraphe, sans titre, sans liste, sans markdown, sans guillemets.
 Réponds uniquement par le texte de la conclusion.
-${f.h?`
-Exemple du style attendu (ne pas recopier les faits) :
-${String(f.h).slice(0,1200)}
-`:''}${base?`
+${base?`
 Texte automatique actuel, factuel mais sommaire :
 ${base}
 `:''}
