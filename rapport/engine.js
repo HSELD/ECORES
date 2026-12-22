@@ -28,7 +28,9 @@ const Trame = (() => {
   const iso=v=>/^\d{4}-\d\d-\d\d$/.test(v||'')?v.split('-').reverse().join('/'):'';
 
   async function build(data,conf,step=()=>{}){
-    const V=conf.vols;
+    const V=conf.vols
+    /* lieu : site, adresse, code postal et ville, chacun sur sa ligne */
+    if(clean(data.adresse).trim()||clean(data.cpville).trim())data={...data,site:[data.site,data.adresse,data.cpville].map(v=>clean(v).trim()).filter(Boolean).join('\n')};
     step('Ouverture de la trame…');
     const tr=await get('t/uni.json','json'),P=new DOMParser,S=new XMLSerializer;
     const doc=P.parseFromString(tr.parts['word/document.xml'],'application/xml'),heads={};
@@ -56,7 +58,7 @@ const Trame = (() => {
     // champs liés : document, en-têtes et bloc de données Word
     const cx=P.parseFromString(tr.parts['customXml/item1.xml'],'application/xml'),dates=['date','emission'],need=['client','affaire','site','date','equipe'];
     for(const n of [...cx.documentElement.children]){
-      const k=n.localName;let v=k==='titre'?conf.titre:clean(data[k]).trim().replace(/\n+/g,', ');
+      const k=n.localName;let v=k==='titre'?conf.titre:k==='site'?clean(data[k]).trim():clean(data[k]).trim().replace(/\n+/g,', ');
       const shown=dates.includes(k)?iso(v):v;
       if(!shown){if(need.includes(k)||dates.includes(k))continue;if(k.startsWith('tel')){put(doc,k,'',null);continue}v='—'}
       n.textContent=v;for(const d of [doc,...Object.values(heads)])put(d,k,shown||v);
