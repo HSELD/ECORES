@@ -36,6 +36,49 @@ function lireAnnuaire(){let l=[];try{if(localStorage.getItem('hse-session'))l=JS
 const EQUIPES=[...Object.keys(ENT),'ECORES Plomberie','ECORES Groupe'];
 lireAnnuaire();addEventListener('storage',e=>{if(!e.key||/^hse-(session|contenu)$/.test(e.key))lireAnnuaire()});
 
+/* ---------- suggestions par onglets : un clic ajoute la phrase, un second clic la retire ---------- */
+const SUG={
+ objet:{'Réseaux':['Repérer les réseaux enterrés avant des travaux de terrassement.','Localiser et géoréférencer les réseaux pour établir un plan de récolement.','Réaliser les investigations complémentaires demandées dans le cadre des DT-DICT.','Vérifier la présence de réseaux sur l’emprise d’un futur ouvrage.','Retrouver le tracé d’un réseau dont le plan est inexistant ou incomplet.'],
+  'Inspection vidéo':['Contrôler l’état des canalisations avant travaux.','Rechercher l’origine d’un bouchage ou d’un refoulement.','Vérifier la conformité des branchements (eaux usées et eaux pluviales).','Contrôler la canalisation après pose ou réhabilitation.','Localiser une canalisation et ses regards.'],
+  'Recherche de fuite':['Rechercher l’origine d’une fuite d’eau sur le réseau.','Localiser une fuite à l’origine d’une surconsommation d’eau.','Rechercher l’origine d’une infiltration ou d’un dégât des eaux.','Rechercher une fuite sur un réseau de chauffage ou de piscine.'],
+  'Installation':['Contrôler les installations pour repérer les fuites d’air comprimé, de gaz ou de vapeur.','Repérer les échauffements anormaux des installations électriques.','Contrôler les émissions de COV sur l’unité.','Établir l’état des installations avant un arrêt technique.']},
+ lim:{'Accès':['Une partie de la zone était occupée par des véhicules.','Une partie de la zone était inaccessible (clôture, végétation, stockage de matériaux).','Certains regards n’ont pas été trouvés ou étaient inaccessibles (sous enrobé, sous véhicule).','L’intervention a été limitée à la zone indiquée par le client.'],
+  'Sol et terrain':['Sol humide ou argileux : la profondeur d’investigation du géoradar est réduite.','Remblais hétérogènes ou nombreux débris perturbant les mesures.','Dalle béton armé perturbant le géoradar.','Surface très irrégulière empêchant le passage du géoradar.'],
+  'Réseaux':['Réseau non métallique sans fil traceur : non détectable par méthode électromagnétique.','Réseaux proches et parallèles : signaux difficiles à séparer.','Raccordement du générateur impossible (pas d’accès au réseau).','Plans des exploitants non fournis avant l’intervention.'],
+  'Inspection vidéo':['Conduite en charge : la partie sous l’eau n’est pas visible.','Obstacle (racines, dépôts) empêchant la caméra d’avancer.','Regard en charge ou ensablé.','Diamètre trop petit ou coude trop serré pour le passage de la caméra.'],
+  'Installation':['Certains équipements étaient à l’arrêt le jour du contrôle.','Certains équipements n’étaient pas accessibles sans nacelle.','Bruit ambiant élevé gênant la mesure par ultrasons.','Armoires électriques non ouvertes : contrôle thermique limité.'],
+  'Météo':['Pluie pendant l’intervention.','Fort ensoleillement gênant la lecture des écrans et la thermographie.','Vent fort gênant les mesures.']},
+ vig:{'Général':['Des réseaux non détectés peuvent être présents : terrasser avec précaution sur toute la zone.','Réseau en classe B ou C : précision insuffisante pour un terrassement mécanique à proximité.','Marquage au sol à préserver jusqu’à la fin des travaux.'],
+  'Électricité':['Ligne électrique dans la zone : risque d’électrisation lors du terrassement.','Câble électrique peu profond : terrassement manuel à proximité.','Câbles d’éclairage ou de portail sous tension possibles, même non signalés.'],
+  'Gaz / hydrocarbures':['Conduite de gaz dans la zone : risque d’explosion en cas d’arrachement.','En cas d’odeur de gaz : arrêt des travaux, évacuation et appel du numéro d’urgence de l’exploitant.'],
+  'Eau potable':['Conduite d’eau sous pression : risque d’inondation et de ravinement en cas de rupture.'],
+  'Assainissement':['Atmosphère dangereuse possible dans les regards (H₂S) : ne pas y descendre.','Canalisation dégradée : risque d’effondrement au passage des engins.'],
+  'Télécom, fibre':['Fibre optique dans la zone : un arrachement entraîne une coupure longue et coûteuse.'],
+  'Inspection vidéo':['Défaut structurel majeur : risque d’effondrement de la conduite.','Conduite obstruée : risque de débordement.'],
+  'Installation':['Anomalie de priorité 1 : mise en sécurité immédiate.','Fuite de gaz relevée : zone à sécuriser jusqu’à la réparation.','Échauffement anormal relevé : risque d’incendie.']},
+ pre:{'Général':['Transmettre ce rapport à l’entreprise de travaux avant le démarrage du chantier.','Réaliser des investigations complémentaires sur les réseaux en classe B ou C.','Conserver le marquage au sol jusqu’à la fin des travaux.','Faire valider le tracé par l’exploitant du réseau avant les travaux.'],
+  'Électricité':['Contacter l’exploitant électrique pour confirmer le tracé et la profondeur.','Terrasser à la main ou par aspiration à proximité de la ligne.'],
+  'Gaz / hydrocarbures':['Contacter l’exploitant gaz avant les travaux.','Terrasser à la main ou par aspiration à proximité de la conduite.'],
+  'Eau potable':['Repérer la vanne de coupure avant les travaux.'],
+  'Assainissement':['Curer la canalisation puis réaliser une nouvelle inspection.','Vérifier la conformité des branchements.'],
+  'Télécom, fibre':['Informer l’opérateur avant les travaux à proximité.'],
+  'Inspection vidéo':['Réparer ponctuellement le défaut relevé.','Réhabiliter le tronçon par chemisage.','Remplacer le tronçon.','Réaliser un essai d’étanchéité.','Programmer une nouvelle inspection après travaux.'],
+  'Installation':['Réparer les anomalies de priorité 1 sans attendre.','Planifier la réparation des anomalies de priorité 2.','Programmer un nouveau contrôle après réparation.','Réaliser un contrôle annuel des installations.']}};
+const ONG={det:['Réseaux'],itv:['Inspection vidéo'],inst:['Installation'],'':['Recherche de fuite']};
+const RTAB={electricite:'Électricité',gaz:'Gaz / hydrocarbures',eau:'Eau potable',assainissement:'Assainissement',telecom:'Télécom, fibre'};
+/* onglets proposés selon les prestations cochées ; les réseaux du chantier passent en premier */
+const onglets=(cle,v)=>{const d=cur.d,V=vols(d),S=SUG[cle],T=new Set;
+  if(cle==='objet'){(d.prest||[]).forEach(p=>(ONG[PREST[p]]||[]).forEach(t=>T.add(t)));Object.keys(S).forEach(t=>T.add(t))}
+  else if(cle==='lim'){if(v==='det')['Accès','Sol et terrain','Réseaux','Météo'].forEach(t=>T.add(t));if(v==='itv')['Accès','Inspection vidéo','Météo'].forEach(t=>T.add(t));if(v==='inst')['Accès','Installation','Météo'].forEach(t=>T.add(t));if(!T.size)Object.keys(S).forEach(t=>T.add(t))}
+  else{T.add('Général');const ici=[...new Set((d.reseaux||[]).map(x=>RTAB[x.c]).filter(Boolean))];if(V.includes('itv'))ici.push('Assainissement');ici.forEach(t=>T.add(t));if(V.includes('itv'))T.add('Inspection vidéo');if(V.includes('inst'))T.add('Installation');Object.values(RTAB).forEach(t=>T.add(t))}
+  return [...T].filter(t=>S[t])};
+const ongletVu={};
+function suggestions(f,a_,bascule){const cle=f.sug,tabs=onglets(cle,f.vol),pid=nid(),z=h('details',{class:'sug'}),tl=h('div',{class:'tabs',role:'tablist','aria-label':'Types de suggestions'}),pan=h('div',{role:'tabpanel',id:pid});
+  let cur_=ongletVu[f.k]&&tabs.includes(ongletVu[f.k])?ongletVu[f.k]:tabs[0];
+  const dessin=()=>{tl.replaceChildren(...tabs.map(t=>h('button',{type:'button',role:'tab','aria-selected':String(t===cur_),'aria-controls':pid,tabindex:t===cur_?0:-1,onclick:()=>{cur_=ongletVu[f.k]=t;dessin()},onkeydown:e=>{const i=tabs.indexOf(t),j=e.key==='ArrowRight'?i+1:e.key==='ArrowLeft'?i-1:-9;if(j===-9)return;e.preventDefault();cur_=ongletVu[f.k]=tabs[(j+tabs.length)%tabs.length];dessin();tl.querySelector('[aria-selected=true]').focus()}},t)));
+    pan.setAttribute('aria-label',cur_);pan.replaceChildren(...SUG[cle][cur_].map(t=>{const on=a_().includes(t);return h('button',{type:'button',class:'pro','aria-pressed':String(on),onclick:()=>{bascule(t);dessin();pan.querySelector('[aria-pressed]')&&[...pan.querySelectorAll('.pro')].find(b=>b.textContent.slice(1).trim()===t)?.focus()}},h('b',{'aria-hidden':'true'},on?'✓':'+'),' ',t)}))};
+  dessin();z.append(h('summary',{},'Suggestions'),tl,pan);return z}
+
 /* ---------- champs communs ---------- */
 const CHANTIER={k:'chantier',n:'Chantier',t:'Le chantier',p:'Ces informations se placent en couverture, dans la synthèse et en haut des pages.',f:d=>[
   {k:'client',l:'Client',r:1,w:1},{k:'affaire',l:'N° d’affaire',r:1,w:1},
@@ -49,7 +92,7 @@ const FIN={k:'fin',n:'Créer le Word',t:'Vérifier et créer le rapport'};
 
 /* ---------- les trois volets du rapport unique ---------- */
 const VOL={
-det:{n:'Détection de réseaux',titre:'Rapport de détection de réseaux',acc:'Détection · Géoréférencement · Plan',ex:'ex. : repérage avant terrassement',file:'Rapport_Detection',
+det:{n:'Détection de réseaux',titre:'Rapport de détection de réseaux',img:'a/cover.jpg',acc:'Détection · Géoréférencement · Plan',ex:'ex. : repérage avant terrassement',file:'Rapport_Detection',
   objets:['Localisation des ouvrages enterrés','Géoréférencement des réseaux détectés','Marquage au sol','Contrôle visuel d’ouvrage'],hint:'Zone à traiter, réseaux recherchés, travaux prévus ensuite (terrassement, percement, injection…)',zone:'Zone d’intervention',docs:['Plan numérique','Plan papier','Coordonnées'],ex2:{lim:'Accès, zones non dégagées, ouvrage non accessible, personne absente…',con:'Réseaux repérés, points restés incertains, conséquence pour les travaux',vig:'Zone d’incertitude, percement interdit, condition à lever avant travaux',pre:'ex. : ne pas percer dans la zone repérée par une croix sur le plan'},
   etapes:[{k:'m_det',n:'Méthodes',t:'Les techniques employées',f:d=>[{k:'tech_det',l:'Techniques employées',y:'multi',r:1,maj:1,o:['Détection électromagnétique','Géoradar','Détection acoustique','Géoréférencement','Caméra et sonde','Thermographie infrarouge']},geo(d)&&{k:'projection',l:'Projection du plan',y:'choix',r:1,o:['CC42','CC43','CC44','CC45','CC46','CC47','CC48','CC49','CC50','Lambert-93']}]},
    {k:'r_det',n:'Réseaux',t:'Les réseaux recherchés',p:'Ajoute une ligne par réseau, même non détecté. Deux câbles ou deux conduites : deux lignes.',f:()=>[{k:'reseaux',y:'cartes',r:1,l:'Au moins un réseau',neuf:RES.map(([c,n,co])=>({l:n,co,v:{c}})),
@@ -65,29 +108,36 @@ det:{n:'Détection de réseaux',titre:'Rapport de détection de réseaux',acc:'D
     for(const x of Q){const n=vide.cloneNode(true),nom=x.c==='autre'?x.nom||'Autre réseau':RES.find(r=>r[0]===x.c)[1];at.after(n);at=n;a.put(n,'reseau-photographie',nom+(types(x).length?' : '+types(x).join(', '):''));a.pairs(n,x.photos,j=>nom+', photo '+(j+1))}
     m.remove();if(d.commentaire?.trim())a.put(b,'commentaire',d.commentaire);else a.up(a.one(b,'commentaire'),'p').remove();if(P.length)a.pairs(b,P,i=>'Photo '+(i+1));else a.up(a.one(b,'rep.photos'),'tbl').remove()}},
 
-itv:{n:'Inspection vidéo',titre:'Rapport d’inspection vidéo',acc:'Inspection vidéo · Localisation · Plan',ex:'ex. : contrôle du réseau d’eaux usées',file:'Rapport_Inspection_Video',
+itv:{n:'Inspection vidéo',titre:'Rapport d’inspection vidéo',img:'a/cover_itv.jpg',acc:'Inspection vidéo · Localisation · Plan',ex:'ex. : contrôle du réseau d’eaux usées',file:'Rapport_Inspection_Video',
   objets:['État général de la canalisation','Recherche d’un défaut ou d’une obstruction','Contrôle avant ou après travaux','Repérage du tracé et des branchements'],hint:'Canalisations concernées, désordre constaté (odeur, refoulement, infiltration…), travaux prévus',zone:'Zone d’intervention et accès',docs:['Vidéos','Photos','Plan de repérage'],ex2:{lim:'Regard non accessible, conduite en charge, obstacle, coude, longueur non parcourue…',con:'État général des canalisations, défauts principaux et leur position',vig:'Risque d’effondrement, de refoulement ou de pollution, mesure à prendre sans attendre',pre:'ex. : curer le tronçon 2 et refaire un passage caméra'},
   etapes:[{k:'r_itv',n:'Tronçons',t:'Les tronçons inspectés',p:'Un tronçon par passage de caméra. Le tableau de synthèse et le nombre de défauts se calculent tout seuls.',f:()=>[{k:'troncons',y:'cartes',r:1,l:'Au moins un tronçon',neuf:[{l:'Ajouter un tronçon',v:{obs:[{pos:'0',o:'Départ de l’inspection',c:'Repère'}]}}],
      nom:(x,i)=>'Tronçon '+(i+1),res:x=>[[x.de,x.a].filter(Boolean).join(' → '),x.avis].filter(Boolean).join(' · '),
-     f:x=>[{k:'de',l:'Départ',w:1,h:'Tampon jardin, regard R1…'},{k:'a',l:'Arrivée',w:1},{k:'reseau',l:'Réseau',w:1,y:'combo',o:['EU','EP','Unitaire','Drain']},{k:'mat',l:'Matériau et diamètre',w:1,h:'PVC Ø 100'},{k:'long',l:'Longueur inspectée',s:'en mètres',w:1,m:'decimal'},{k:'intro',l:'Point d’introduction',w:1,h:'Tampon, regard, naissance…'},
+     f:()=>[{k:'de',l:'Départ',w:1,h:'Tampon jardin, regard R1…'},{k:'a',l:'Arrivée',w:1},{k:'reseau',l:'Réseau',w:1,y:'combo',o:['EU','EP','Unitaire','Drain']},{k:'mat',l:'Matériau et diamètre',w:1,h:'PVC Ø 100'},{k:'longt',l:'Longueur du tronçon',s:'en mètres',w:1,m:'decimal'},{k:'long',l:'Longueur inspectée',s:'en mètres',w:1,m:'decimal'},{k:'intro',l:'Point d’introduction',w:1,h:'Tampon, regard, naissance…'},
        {k:'sens',l:'Sens',y:'choix',o:['Amont → aval','Aval → amont']},{k:'camera',l:'Matériel employé',y:'multi',o:CAM},{k:'eau',l:'Mise en eau',y:'choix',o:['Oui','Non','Non communiquée']},{k:'obs',l:'Observations, dans l’ordre du passage',y:'obs'},
-       {k:'avis',l:'Avis sur le tronçon',y:'choix',o:AV},{k:'syn',l:'Synthèse du tronçon',y:'area',h:'État de la conduite, défauts à retenir, suite à donner',auto:()=>synthese(x),rien:'Remplis d’abord les observations ou l’avis du tronçon.'},{k:'photos',l:'Photos et captures caméra',y:'photos',cap:'Intérieur de la conduite, position … m'}]}]}],
+       {k:'avis',l:'Avis sur le tronçon',y:'choix',o:AV},{k:'syn',l:'Synthèse du tronçon',y:'area',h:'État de la conduite, défauts à retenir, suite à donner'},{k:'photos',l:'Photos et captures caméra',y:'photos',cap:'Intérieur de la conduite, position … m'}]}]}],
   auto:d=>{const T=d.troncons||[];if(!T.length)return'';const L=T.reduce((s,x)=>s+(num(x.long)||0),0),o=[pl(T.length,'tronçon')+' inspecté'+(T.length>1?'s':'')+(L?', soit '+metres(L):'')+'.'];
     for(const v of AV){const g=T.map((x,i)=>x.avis===v&&i+1).filter(Boolean);if(g.length)o.push(v+' : '+(g.length>1?'tronçons ':'tronçon ')+et(g)+'.')}
     const de=T.flatMap((x,i)=>(x.obs||[]).filter(q=>/^Défaut/.test(q.c||'')).map(q=>low(q.o||q.c)+' (tronçon '+(i+1)+(q.pos?', à '+metres(q.pos):'')+')'));if(de.length)o.push('Défauts relevés : '+et(de)+'.');else if(T.every(x=>x.avis==='Conforme'))o.push('Aucun défaut relevé sur les longueurs inspectées.');return o.join('\n')},
   fill(a,d,D,X){
     const T=d.troncons||[];if(!T.length){a.drop(X,'resultats');a.drop(X,'fiches');return}
-    const nb=(x,c)=>x.avis||(x.obs||[]).some(o=>/^Défaut/.test(o.c||''))?String((x.obs||[]).filter(o=>o.c===c).length):'',base=(n,x)=>{a.put(n,'depart',x.de);a.put(n,'arrivee',x.a);a.put(n,'reseau-inspecte',x.reseau);a.put(n,'materiau',x.mat);a.put(n,'longueur',metres(x.long));a.put(n,'conformite',x.avis)};
-    a.repeat(X,'troncons',T,(n,x,i)=>{a.put(n,'n-de-troncon',String(i+1));base(n,x);a.put(n,'defauts-structurels',nb(x,'Défaut structurel'));a.put(n,'defauts-fonctionnels',nb(x,'Défaut fonctionnel'))});
+    const nb=(x,c)=>x.avis||(x.obs||[]).some(o=>/^Défaut/.test(o.c||''))?String((x.obs||[]).filter(o=>o.c===c).length):'',base=(n,x)=>{a.put(n,'depart',x.de);a.put(n,'arrivee',x.a);a.put(n,'reseau-inspecte',x.reseau);a.put(n,'materiau',x.mat);a.put(n,'longueur',metres(x.long));a.put(n,'longueur-du-troncon',metres(x.longt));a.put(n,'conformite',x.avis)};
+    /* tableau trié par avis : non conformes en haut, conformes en bas ; le n° reste celui de la fiche */
+    const rang=x=>({'Non conforme':0,'Conforme avec réserve':1,'Conforme':3}[x.avis]??2),tri=T.map((x,i)=>({x,i})).sort((p,q)=>rang(p.x)-rang(q.x)||p.i-q.i);
+    a.repeat(X,'troncons',tri,(n,{x,i})=>{a.put(n,'n-de-troncon',String(i+1));base(n,x)});
     const f1=a.one(X,'bloc.fiche.1'),f2=a.one(X,'bloc.fiche.2'),m2=f2.cloneNode(true);let at=f1;f2.remove();
     T.forEach((x,i)=>{let n=f1;if(i){n=m2.cloneNode(true);at.after(n);at=n;const w=[...n.getElementsByTagNameNS(a.W,'t')].find(t=>t.textContent==='2');w.textContent=String(i+1)}
       if(i&&!x.photos?.length&&!T[i-1].photos?.length)n.getElementsByTagNameNS(a.W,'pageBreakBefore')[0]?.remove();
       base(n,x);a.put(n,'point-d-introduction',x.intro);a.put(n,'sens',x.sens);a.put(n,'materiel',cams(x).join(', '));a.put(n,'mise-en-eau',x.eau,'Non communiquée');
-      const O=(x.obs||[]).filter(o=>o.pos||o.o||o.c||o.d);if(O.length)a.repeat(n,'observations',O,(q,o)=>{a.put(q,'position',metres(o.pos));a.put(q,'observation',o.o);a.put(q,'constat',o.c);a.put(q,'detail',o.d,'')});else a.up(a.one(n,'rep.observations'),'tbl').remove();
+      const O=(x.obs||[]).filter(o=>o.pos||o.o||o.c||o.d).map(o=>({...o})).sort((p,q)=>(num(p.pos)||0)-(num(q.pos)||0)),fin=num(x.longt)||num(x.long)||Math.max(0,...O.map(o=>num(o.pos)||0))||1;
+      let k=0;for(const o of O){const p=num(o.pos)||0;o.n=/^Défaut/.test(o.c||'')||(o.c==='Repère'&&p>0&&p<fin)?++k:0}
+      if(O.length){a.repeat(n,'observations',O,(q,o)=>{a.put(q,'position',metres(o.pos));a.put(q,'observation',o.o);if(o.d?.trim())a.put(q,'detail',o.d);else a.up(a.one(q,'detail'),'p').remove();
+          badge(a,a.one(q,'repere-n'),o.n?String(o.n):'—',o.n&&COUL[o.c]);badge(a,a.one(q,'constat'),o.c||'—',COUL[o.c])});
+        a.photo(n,'lineaire',lineaire(x,O,fin),[2.8,Math.min(17,Math.max(4.5,.8*O.length+1.4))],{crop:false,alt:'Vue linéaire du tronçon '+(i+1)})}
+      else a.drop(n,'vue-lineaire');
       if(x.syn?.trim())a.put(n,'synthese-du-troncon',x.syn);else a.drop(n,'synthese');
       const P=x.photos||[];if(P.length)a.pairs(a.bloc(n,'fiche-photos'),P,j=>'Photo '+(j+1));else a.drop(n,'fiche-photos')})}},
 
-inst:{n:'Contrôle d’installation',titre:'Rapport de contrôle d’installation',acc:'Ultrasons · Caméra COV · Thermographie',ex:'ex. : recherche de fuites sur réseau de gaz',file:'Rapport_Controle_Installation',
+inst:{n:'Contrôle d’installation',titre:'Rapport de contrôle d’installation',img:'a/cover_inst.jpg',acc:'Ultrasons · Caméra COV · Thermographie',ex:'ex. : recherche de fuites sur réseau de gaz',file:'Rapport_Controle_Installation',
   objets:['Fuites d’air comprimé, de gaz ou de vapeur','Émissions de COV','Points chauds et échauffements','Pertes thermiques et calorifuge'],hint:'Unités et équipements à contrôler, désordre constaté, suite prévue (maintenance, arrêt, travaux…)',zone:'Périmètre contrôlé',docs:['Photos et vidéos','Plan de repérage','Mesures'],ex2:{lim:'Équipement à l’arrêt ou inaccessible, vent, bruit de fond, surface réfléchissante…',con:'État général de l’installation, anomalies principales, conséquence pour l’exploitation',vig:'Fuite ou échauffement dangereux, mise en sécurité demandée, personne prévenue et heure',pre:'ex. : resserrer la bride B12, puis nouveau contrôle aux ultrasons'},
   etapes:[{k:'m_inst',n:'Conditions',t:'Conditions et matériel de contrôle',f:d=>[{k:'installation',l:'Installation',w:1,h:'Unité, ligne, local…'},{k:'fluide',l:'Fluide ou énergie',w:1,h:'Gaz, vapeur, air, électricité…'},{k:'etatc',l:'État au contrôle',y:'choix',o:['En service','En service partiel','À l’arrêt']},{k:'pression',l:'Pression ou charge',w:1,h:'bar, % de charge'},{k:'temp',l:'Température ambiante',w:1,h:'°C'},{k:'meteo',l:'Vent et météo',w:1},{k:'exclus',l:'Équipements exclus',w:1,h:'Non accessibles, à l’arrêt…'},{k:'atex',l:'Zone ATEX',y:'choix',o:['Non','Oui, matériel adapté','Oui, hors zone contrôlée']},
      {y:'titre',l:'Matériel employé'},{k:'tech_inst',l:'Techniques employées',y:'multi',r:1,maj:1,o:TEC.slice(0,3)},...TEC.slice(0,3).filter(t=>d.tech_inst?.includes(t)).map(t=>({k:'app_'+t,l:'Appareil : '+low(t),h:'Modèle, n° de série, date d’étalonnage'})),{k:'ref',l:'Norme appliquée',s:'à cocher seulement si la mission la suit',y:'multi',o:['ISO 29821 (ultrasons)','NF EN 17628 et 15446 (COV)','NF ISO 18434-1 (thermique)']}]},
@@ -98,7 +148,7 @@ inst:{n:'Contrôle d’installation',titre:'Rapport de contrôle d’installatio
     const s=o[0];o[0]=s.charAt(0).toUpperCase()+s.slice(1);const u=A.map((x,i)=>x.prio==='Priorité 1'&&(x.eq||'anomalie '+(i+1))+(x.loc?' ('+x.loc+')':'')).filter(Boolean);if(u.length)o.push('À traiter sans attendre : '+et(u)+'.');return o.join('\n')},
   fill(a,d,D,X){const K={'Ultrasons':'ultrasons','Caméra COV':'camera-cov','Caméra thermique':'camera-thermique'};
     for(const [t,k] of [['installation','installation'],['etat-au-controle','etatc'],['fluide','fluide'],['pression-ou-charge','pression'],['temperature-ambiante','temp'],['vent-et-meteo','meteo'],['zone-atex','atex'],['equipements-exclus','exclus']])a.put(D,t,d[k]);
-    for(const t in K)a.put(D,'appareil-'+K[t],d['app_'+t],'non précisé');
+    for(const t in K)a.put(a.doc,'appareil-'+K[t],d['app_'+t],'non précisé');
     const rf=(d.ref||[]).map(x=>x.startsWith('ISO')?'ultrasons':x.includes('COV')?'camera-cov':'camera-thermique');if(rf.length)a.keepRows('case.ref.',rf);else a.drop(D,'referentiels');
     const A=d.anomalies||[],c=p=>A.filter(x=>x.prio===p).length,n=parseInt(d.points),sa=String(d.sans||'').trim()||(isNaN(n)||!(A.length||d.rien?.length)?'':String(Math.max(0,n-A.length)));
     a.put(X,'total-points-controles',d.points);a.put(X,'total-sans-anomalie',sa);const sur=A.length||d.rien?.length;PRI.forEach((p,i)=>a.put(X,'total-priorite-'+(i+1),sur?String(c(p)):''));
@@ -109,48 +159,51 @@ inst:{n:'Contrôle d’installation',titre:'Rapport de contrôle d’installatio
       for(const [k,p,l] of [['a',pa,'Photo visible'],['b',pb,'Image de mesure']])if(p){a.photo(q,'photo.'+k,p,[8.55,5.5],{crop:k==='a'});a.put(q,'legende-'+k,p.cap||l)}else a.emptyCell(a.up(a.one(q,'photo.'+k),'tc'))})}}
 };
 /* la liste des prestations pilote tout le rapport : les trois premières ouvrent la partie réseaux, la dernière la partie caméra */
-const PREST={'Géoréférencement des réseaux et ouvrages':'det','Géodétection des réseaux et ouvrages':'det','Géolocalisation des réseaux et ouvrages':'det','Inspections vidéo':'itv'};
+const PREST={'Géoréférencement des réseaux et ouvrages':'det','Géodétection des réseaux et ouvrages':'det','Géolocalisation des réseaux et ouvrages':'det','Inspections vidéo':'itv','Recherche de fuite':'','Contrôle et expertise d’installation':'inst','Contrôle et expertise des réseaux':'det'};
 const geo=d=>[...(d.prest||[]),...(d.tech_det||[])].some(x=>/^Géoréf/.test(x))||(d.docs||[]).includes('Coordonnées');
-/* réseaux présents : une ligne par réseau détecté ou inspecté ; « inspecté » ne vient que des tronçons passés à la caméra */
+/* synthèse des réseaux (seulement avec la détection) : les 7 réseaux toujours listés, présent = détecté (même en partie) ou parcouru à la caméra ; un « autre réseau » n'est ajouté que s'il est présent */
 const CAMRES=[[/^(EU|EP|EV|Unitaire|Drain)\b|assain|pluvial|us[ée]es/i,'assainissement'],[/^AEP\b|potable/i,'eau'],[/gaz|hydrocarb/i,'gaz'],[/[ée]lec/i,'electricite'],[/t[ée]l[ée]com|fibre/i,'telecom'],[/chimi/i,'chimie'],[/chauff|clim/i,'chauffage']];
-const presents=d=>{const V=vols(d),M=new Map,ligne=c=>RES.find(q=>q[0]===c),lit=(nom,co)=>{const k=cle(nom);if(!M.has(k))M.set(k,{nom,co,insp:'Non',l:[]});return M.get(k)};
-  if(V.includes('det'))for(const x of d.reseaux||[]){const r=ligne(x.c);lit(x.c==='autre'?x.nom||'Autre réseau':r[1],r[2]).l.push(x.detecte)}
-  if(V.includes('itv'))for(const t of d.troncons||[]){const v=String(t.reseau||'').trim();if(!v)continue;const c=CAMRES.find(q=>q[0].test(v))?.[1],r=ligne(c||'autre');lit(c?r[1]:v,r[2]).insp='Oui'}
-  return [...M.values()].map(x=>({...x,det:['Oui','Partiel','Non','Sans objet'].find(v=>x.l.includes(v))||''})).filter(x=>x.insp==='Oui'||/^(Oui|Partiel)$/.test(x.det))};
+const SYNTH=['electricite','eau','assainissement','gaz','chimie','chauffage','telecom'];
+const presents=d=>{const V=vols(d);if(!V.includes('det'))return[];const ligne=c=>RES.find(q=>q[0]===c),oui=new Set,autres=new Map;
+  for(const x of d.reseaux||[])if(/^(Oui|Partiel)$/.test(x.detecte||'')){if(x.c==='autre'){const n=String(x.nom||'').trim()||'Autre réseau';autres.set(cle(n),n)}else oui.add(x.c)}
+  if(V.includes('itv'))for(const t of d.troncons||[]){const v=String(t.reseau||'').trim();if(!v)continue;const c=CAMRES.find(q=>q[0].test(v))?.[1];if(c)oui.add(c);else autres.set(cle(v),v)}
+  return [...SYNTH.map(c=>({nom:ligne(c)[1],co:ligne(c)[2],pres:oui.has(c)?'Oui':'Non'})),...[...autres.values()].map(n=>({nom:n,co:ligne('autre')[2],pres:'Oui'}))]};
+/* synthèse des réseaux inspectés : sans défaut = longueur inspectée, aucun défaut noté et avis « Conforme » ou non donné ; le reste est à surveiller ou non inspecté */
+const itvsyn=d=>{if(!vols(d).includes('itv'))return null;const T=d.troncons||[],L=x=>parseFloat(String(x.long||'').replace(',','.'))||0,tot=T.reduce((s,x)=>s+L(x),0);
+  const ok=T.filter(x=>L(x)>0&&!(x.obs||[]).some(o=>/^Défaut/.test(o.c||''))&&(!x.avis||x.avis==='Conforme')).length;
+  return {n:String(T.length),lin:tot.toFixed(2).replace('.',',')+' m',ok:String(ok),ko:String(T.length-ok)}};
+/* fiche tronçon : pastilles de couleur et schéma linéaire (dessiné ici, inséré comme image) */
+const COUL={'RAS':'#1F9D4D','Repère':'#6E6A5E','Défaut fonctionnel':'#F08A00','Défaut structurel':'#E30613'};
+const badge=(a,s,t,c)=>{if(!s)return;a.text(s,c?'\u00a0'+t+'\u00a0':t);for(const e of [...s.getElementsByTagNameNS(a.W,'shd')])c?e.setAttributeNS(a.W,'w:fill',c.slice(1)):e.remove();if(!c)for(const e of [...s.getElementsByTagNameNS(a.W,'color')])e.setAttributeNS(a.W,'w:val','9C978A')};
+function lineaire(x,O,fin){const cm=118,W=Math.round(2.8*cm),H=Math.round(Math.min(17,Math.max(4.5,.8*O.length+1.4))*cm),c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,W,H);const cx=W/2,R=.46*cm,y0=R+6,y1=H-R-6,pw=.3*cm,top=y0+R,bas=y1-R,insp=num(x.long),lt=num(x.longt);
+  const yd=p=>top+Math.max(0,Math.min(1,p/fin))*(bas-top);
+  const tube=(a,b,f,dash)=>{g.fillStyle=f;g.fillRect(cx-pw/2,a,pw,b-a);g.strokeStyle='#9fb3c6';g.lineWidth=3;g.setLineDash(dash?[12,10]:[]);g.strokeRect(cx-pw/2,a,pw,b-a);g.setLineDash([])};
+  const yi=lt&&insp&&insp<lt?yd(insp):bas;tube(top,yi,'#d6e3ef');if(yi<bas)tube(yi,bas,'#efece4',1);
+  const court=v=>{const t=String(v||'').trim().split(/\s+/).pop()||'';return t.length>5?t.slice(0,5):t};
+  const rond=(y,lab,fort)=>{g.beginPath();g.arc(cx,y,R,0,7);g.fillStyle='#fff';g.fill();g.lineWidth=fort?7:5;g.strokeStyle=fort?'#1d1d1b':'#6e6a5e';g.stroke();g.fillStyle='#1d1d1b';g.textAlign='center';g.textBaseline='middle';
+    let f=34;g.font='600 '+f+'px Poppins, sans-serif';while(g.measureText(lab).width>R*1.7&&f>16){f-=2;g.font='600 '+f+'px Poppins, sans-serif'}g.fillText(lab,cx,y+2)};
+  const M=O.filter(o=>o.n),r=.24*cm;let prev=-1e9;const ys=M.map(o=>{let y=Math.max(yd(num(o.pos)||0),prev+2.3*r);prev=y;return y});
+  for(let j=ys.length-1;j>=0;j--){const lim=(j===ys.length-1?bas-r:ys[j+1]-2.3*r);if(ys[j]>lim)ys[j]=lim}
+  M.forEach((o,j)=>{g.beginPath();g.arc(cx,ys[j],r,0,7);g.fillStyle=COUL[o.c]||'#6E6A5E';g.fill();g.lineWidth=4;g.strokeStyle='#fff';g.stroke();g.fillStyle='#fff';g.font='700 '+(o.n>9?24:30)+'px Poppins, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(String(o.n),cx,ys[j]+2)});
+  rond(y0,court(x.de)||'D',1);rond(y1,court(x.a)||'A',0);
+  const u=c.toDataURL('image/jpeg',.93),b=atob(u.split(',')[1]),z=new Uint8Array(b.length);for(let j=0;j<b.length;j++)z[j]=b.charCodeAt(j);
+  return {blob:new Blob([z],{type:'image/jpeg'}),w:W,h:H,cap:'Vue linéaire'}}
 const NOMS={det:'Détection de réseaux',itv:'Inspection vidéo',inst:'Contrôle d’installation'},LEG={electricite:'Électricité',gaz:'Gaz',chimie:'Chimie',eau:'Eau potable',assainissement:'EU / EP',chauffage:'Chauffage',telecom:'Télécom'};
 VOL.det.docs=['Plan numérique','Plan DWG','Plan papier','Coordonnées'];
 const vols=d=>Object.keys(VOL).filter(v=>(d.prest||[]).some(p=>PREST[p]===v)||v==='inst'&&d.inst);
 /* le rapport est recomposé à chaque réponse : titre, couverture, étapes et sections */
-const TR=()=>{const d=cur.d,V=vols(d),premier=VOL[V[0]]||VOL.det,uniq=a=>[...new Set(a)],ex=k=>premier.ex2[k];
-  return {V,titre:'Rapport d’intervention',img:'a/cover.jpg',acc:'Géoréférencement - Contrôle et expertise des réseaux - Plan',ex:premier.ex,file:'Rapport_Intervention',
+const TR=()=>{const d=cur.d,V=vols(d),un=V.length===1&&VOL[V[0]],premier=VOL[V[0]]||VOL.det,uniq=a=>[...new Set(a)],ex=k=>premier.ex2[k];
+  return {V,titre:'Rapport d’intervention',img:un?un.img:'a/cover.jpg',acc:'Géoréférencement - Contrôle et expertise des réseaux - Plan',ex:premier.ex,file:'Rapport_Intervention',
     auto:()=>V.map(v=>{const t=VOL[v].auto(d);return t&&V.length>1?NOMS[v]+'. '+t:t}).filter(Boolean).join('\n'),
     etapes:[{k:'choix',n:'Interventions',t:'Qu’as-tu fait sur ce chantier ?',p:'Coche tout ce qui a été fait : les questions et les pages du rapport suivent.',f:()=>[{k:'prest',l:'Prestations réalisées',y:'multi',r:1,maj:1,o:Object.keys(PREST)}]},
-      CHANTIER,{k:'mission',n:'Mission',t:'La mission',f:()=>[{k:'objet',l:'Besoin du client',y:'area',h:premier.hint,sug:()=>sugg('besoin',V)},{k:'vue',l:'Vue d’ensemble du site',y:'photos',max:1,cap:'Vue d’ensemble du site'},{k:'zone',l:'Plan ou vue aérienne de la zone',y:'photos',max:1,cap:premier.zone}]},
+      CHANTIER,{k:'mission',n:'Mission',t:'La mission',f:()=>[{k:'objet',l:'Besoin du client',y:'area',h:premier.hint,sug:'objet'},{k:'vue',l:'Vue d’ensemble du site',y:'photos',max:1,cap:'Vue d’ensemble du site'},{k:'zone',l:'Plan ou vue aérienne de la zone',y:'photos',max:1,cap:premier.zone}]},
       {k:'methodes',n:'Méthodes',t:'Les techniques employées',p:V.includes('det')?'':'Ces techniques paraissent dans le rapport si une prestation sur les réseaux est cochée à l’étape «\u00a0Interventions\u00a0».',
         f:()=>VOL.det.etapes[0].f(d).map(q=>q&&(V.includes('det')?q:{...q,r:0}))},
       ...V.flatMap(v=>VOL[v].etapes.slice(v==='det'?1:0)),
-      {k:'plans',n:'Plans',t:'Les plans',p:V.length?'':'Coche d’abord tes prestations à l’étape «\u00a0Interventions\u00a0» : les plans à ajouter en dépendent.',f:()=>V.map(v=>({k:'plan_'+v,l:{det:'Plan des réseaux',itv:'Plan des tronçons',inst:'Plan des points contrôlés'}[v],s:'pleine page, en paysage, jusqu’à 4',y:'photos',max:4,plan:1,cap:'Titre du plan (facultatif)'}))},
-      {k:'conclusion',n:'Conclusion',t:'Conclusion et préconisations',f:()=>[...V.map(v=>({k:'limites_'+v,l:'Facteurs limitants'+(V.length>1?' : '+low(NOMS[v]):''),y:'area',h:VOL[v].ex2.lim,sug:()=>({...duRapport('limites',v),...sugg('limites',[v])})})),{k:'conclusion',l:'Conclusion',y:'area',r:1,h:ex('con'),auto:()=>TR().auto()},
-        {k:'vigilance',l:'Point de vigilance',s:'encadré rouge, seulement si nécessaire',y:'area',h:ex('vig')},{k:'preconisations',l:'Préconisations',y:'lignes',h:ex('pre'),sug:()=>({...duRapport('preco'),...sugg('preco',V)})},{k:'docs',l:'Documents remis avec le rapport',y:'multi',o:uniq(V.flatMap(v=>VOL[v].docs))},{k:'autredoc',l:'Autre document remis'},{k:'validepar',l:'Rapport validé par',w:1,y:'equipe',un:1,ch:'Choisir la personne',nul:'Aucun nom'},{k:'datevalid',l:'Date de validation',s:'en couverture',y:'date',w:1,r:1}]},FIN]}};
-/* ---------- suggestions : phrases toutes faites (suggestions.js) et phrases tirées des réponses ---------- */
-const sugg=(k,V)=>{const L=V.length?V:['det','itv'],o={};for(const v of L)for(const [g,l] of Object.entries(SUGG[k][v]||{}))o[k==='preco'&&L.length>1&&!g.startsWith('Contrôle d')?NOMS[v]+' : '+low(g):g]=l;return o};
-const defauts=x=>(x.obs||[]).filter(q=>/^Défaut/.test(q.c||'')),coupure=x=>(x.obs||[]).find(q=>q.o==='Inspection interrompue'),aPos=q=>String(q.pos||'').trim()?' à '+metres(q.pos):'';
-/* suite à donner : une action par type de défaut, puis le nouveau passage caméra une seule fois */
-const suite=x=>{const S=[...new Set(defauts(x).map(q=>q.o))].map(o=>SUITE[o]).filter(Boolean),c=coupure(x);if(!S.length)return c?'terminer l’inspection une fois le passage rétabli':'';return et(S.map(s=>s[0]))+(S.some(s=>s[1])?', puis refaire un passage caméra':c?', puis terminer l’inspection':'')};
-const synthese=x=>{const D=defauts(x),c=coupure(x),ras=(x.obs||[]).some(q=>q.o==='Aucun défaut visible'),L=metres(x.long),de=String(x.de||'').trim(),a=String(x.a||'').trim();if(!D.length&&!c&&!ras&&!x.avis)return'';
-  const dit=q=>low(q.o||'défaut à préciser')+aPos(q)+(String(q.d||'').trim()?' ('+low(q.d.trim().replace(/\.$/,''))+')':''),t=n=>D.filter(q=>q.c===n),lg=(n,m)=>t(n).length&&m+(t(n).length>1?'s':'')+' relevé'+(t(n).length>1?'s':'')+' : '+et(t(n).map(dit))+'.';
-  const rac=(x.obs||[]).filter(q=>q.o==='Raccordement'&&!/^Défaut/.test(q.c||'')&&String(q.pos||'').trim()),s=suite(x);
-  return [(de||a||L)&&'Conduite inspectée'+(de||a?' : '+[de,a].filter(Boolean).join(' → '):'')+(L?(de||a?', sur ':' sur ')+L:'')+'.',c&&'Inspection interrompue'+aPos(c)+(String(c.d||'').trim()?' ('+low(c.d.trim().replace(/\.$/,''))+')':'')+' : la suite de la conduite n’a pas été vue.',
-    !D.length&&(ras||x.avis==='Conforme')&&'Aucun défaut visible sur la longueur inspectée.',t('Défaut structurel').length&&lg('Défaut structurel','Défaut'+(t('Défaut structurel').length>1?'s':'')+' structurel'),t('Défaut fonctionnel').length&&lg('Défaut fonctionnel','Défaut'+(t('Défaut fonctionnel').length>1?'s':'')+' fonctionnel'),
-    rac.length&&'Raccordement'+(rac.length>1?'s':'')+' repéré'+(rac.length>1?'s':'')+' à '+et(rac.map(q=>metres(q.pos)))+'.',s&&'Suite à donner : '+s+'.',x.avis&&'Avis : '+low(x.avis)+'.'].filter(Boolean).join('\n')};
-const duRapport=(k,v)=>{const d=cur.d,V=v?[v]:vols(d),o=[],p=k==='preco';
-  if(V.includes('det'))for(const x of d.reseaux||[]){const n=(x.c==='autre'?String(x.nom||'').trim()||'Autre réseau':RES.find(r=>r[0]===x.c)[1])+(types(x).length?' ('+types(x).join(', ')+')':'')+' : ';
-    if(x.detecte==='Partiel')o.push(n+(p?'compléter le repérage par un sondage avant tout terrassement.':'tracé relevé en partie seulement.'));
-    if(x.detecte==='Non')o.push(n+(p?'réseau non détecté, considérer qu’il peut être présent et ouvrir avec précaution.':'réseau recherché, mais non détecté.'));
-    if(p&&x.classe==='C'&&!/^(Non|Sans objet)$/.test(x.detecte||''))o.push(n+'réseau en classe C, faire des investigations complémentaires avant travaux.')}
-  if(V.includes('itv'))(d.troncons||[]).forEach((x,i)=>{const n='Tronçon '+(i+1)+' : ',s=suite(x),c=coupure(x);if(p&&s)o.push(n+s+'.');if(!p&&c)o.push(n+'inspection interrompue'+aPos(c)+'.')});
-  if(p&&V.includes('inst'))(d.anomalies||[]).forEach((x,i)=>{const a=String(x.action||'').trim();if(a)o.push((x.eq||'Anomalie '+(i+1))+' : '+low(a).replace(/\.?$/,'.'))});
-  return o.length?{'D’après tes réponses':[...new Set(o)]}:{}};
+      {k:'plans',n:'Plans',t:'Les plans',p:V.length?'':'Coche d’abord tes prestations à l’étape «\u00a0Interventions\u00a0» : les plans à ajouter en dépendent.',f:()=>V.map(v=>({k:'plan_'+v,l:{det:'Plan des réseaux',itv:'Plan des tronçons',inst:'Plan des points contrôlés'}[v],s:'pleine page, en paysage',y:'photos',max:1,plan:1}))},
+      {k:'conclusion',n:'Conclusion',t:'Conclusion et préconisations',f:()=>[...V.map(v=>({k:'limites_'+v,l:'Facteurs limitants'+(V.length>1?' : '+low(NOMS[v]):''),y:'area',h:VOL[v].ex2.lim,sug:'lim',vol:v})),{k:'conclusion',l:'Conclusion',y:'area',r:1,h:ex('con'),auto:()=>TR().auto()},
+        {k:'vigilance',l:'Point de vigilance',s:'encadré rouge, seulement si nécessaire',y:'area',h:ex('vig'),sug:'vig'},{k:'preconisations',l:'Préconisations',y:'lignes',h:ex('pre'),sug:'pre'},{k:'docs',l:'Documents remis avec le rapport',y:'multi',o:uniq(V.flatMap(v=>VOL[v].docs))},{k:'autredoc',l:'Autre document remis'},{k:'validepar',l:'Rapport validé par',w:1,y:'equipe',un:1},{k:'datevalid',l:'Date de validation',s:'en couverture',y:'date',w:1,r:1}]},FIN]}};
 /* brouillons de la première version : un type par rapport */
 const migrer=r=>{const d=r.d;
   /* photos et commentaire du repérage, retirés du formulaire : ils rejoignent le premier réseau, où ils restent visibles et modifiables */
@@ -169,12 +222,7 @@ const ranger=async r=>{if(base)await tx('readwrite',s=>s.put(r));else mem.set(r.
 const jeter=async id=>{if(base)await tx('readwrite',s=>s.delete(id));else mem.delete(id)};
 const memo=(v)=>{try{if(v)localStorage.setItem('ecores-contacts',JSON.stringify(v));else return JSON.parse(localStorage.getItem('ecores-contacts')||'{}')}catch{return {}}};
 
-/* dans l’appli ECORES, c’est elle qui enregistre le fichier ; ouverte seule, la page le télécharge */
-const dansAppli=window.parent!==window,attenteFichiers={};let numFichier=0;
-addEventListener('message',e=>{const d=e.data;if(!dansAppli||e.source!==window.parent||!d||d.ecores!=='fichier-fait')return;const f=attenteFichiers[d.id];if(f){delete attenteFichiers[d.id];f(d)}});
-const viaAppli=(filename,blob)=>new Promise((ok,ko)=>{const id=++numFichier,non=(t,code)=>ko(Object.assign(Error(t),{code}));attenteFichiers[id]=d=>d.ok?ok():non(d.message||'refusé',d.code||'');window.parent.postMessage({ecores:'fichier',id,filename,blob},'*');setTimeout(()=>{if(attenteFichiers[id]){delete attenteFichiers[id];non('pas de réponse','timeout')}},600000)});
-const telecharger=async(nom,b)=>{const u=URL.createObjectURL(b),a=h('a',{href:u,download:nom});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
-let cur=null,pas=0,minut=0;
+let cur=null,pas=0,minut=0,dl=null;
 const etat=t=>$('#etat').textContent=t;
 async function sauver(){clearTimeout(minut);if(!cur)return;cur.maj=Date.now();try{await ranger(cur);etat(base?'Brouillon enregistré sur cet appareil':'Brouillon gardé tant que la page reste ouverte')}catch{etat('Brouillon non enregistré : espace plein sur cet appareil')}}
 function change(){clearTimeout(minut);etat('Enregistrement…');minut=setTimeout(sauver,500);apercu();marques()}
@@ -182,29 +230,22 @@ let tmr;function toast(t,b,f){const z=$('#toast');clearTimeout(tmr);z.replaceChi
 
 /* ---------- champs ---------- */
 const urls=new WeakMap,url=b=>{if(!urls.has(b))urls.set(b,URL.createObjectURL(b));return urls.get(b)};
+const dansAppli=window.parent!==window,attenteFichiers={};let numFichier=0;
+addEventListener('message',e=>{const d=e.data;if(!dansAppli||e.source!==window.parent||!d||d.ecores!=='fichier-fait')return;const f=attenteFichiers[d.id];if(f){delete attenteFichiers[d.id];f(d)}});
+const viaAppli=(filename,blob)=>new Promise((ok,ko)=>{const id=++numFichier,non=(t,code)=>ko(Object.assign(Error(t),{code}));attenteFichiers[id]=d=>d.ok?ok():non(d.message||'refusé',d.code||'');window.parent.postMessage({ecores:'fichier',id,filename,blob},'*');setTimeout(()=>{if(attenteFichiers[id]){delete attenteFichiers[id];non('pas de réponse','timeout')}},600000)});
+const telecharger=async(nom,b)=>{const u=URL.createObjectURL(b),a=h('a',{href:u,download:nom});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
 async function image(file,max){
   let b;try{b=await createImageBitmap(file,{imageOrientation:'from-image'})}catch{b=await new Promise((ok,ko)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=()=>ko(Error());i.src=URL.createObjectURL(file)})}
   const W=b.naturalWidth||b.width,H=b.naturalHeight||b.height,k=Math.min(1,max/Math.max(W,H)),c=h('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(b,0,0,c.width,c.height);b.close?.();
   return {blob:await new Promise((ok,ko)=>c.toBlob(x=>x?ok(x):ko(Error()),'image/jpeg',.86)),w:c.width,h:c.height,cap:''}}
 const lib=(f,id)=>f.l&&h(id?'label':'div',{class:id?'t':'lb',for:id},f.l,f.r?' *':'',f.s?h('small',{},' ('+f.s+')'):null);
-/* panneau de suggestions : un clic ajoute la phrase, un second la retire ; l’état suit le texte même s’il est modifié à la main */
-const plat=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/’/g,"'").toLowerCase();
-function suggestions(f,a,bascule){const pid=nid(),pan=h('div',{class:'pan sg',id:pid,hidden:true}),bt=h('button',{class:'btn s deroule',type:'button','aria-expanded':'false','aria-controls':pid,'aria-label':'Suggestions : '+f.l,onclick:()=>ouvrir(pan.hidden)},'Suggestions');
-  const suivi=()=>{for(const b of pan.querySelectorAll('[data-s]'))b.setAttribute('aria-pressed',a(b.dataset.s));for(const g of pan.querySelectorAll('details')){const n=g.querySelectorAll('[aria-pressed=true]').length;g.querySelector('em').textContent=n?pl(n,'choisie'):''}};
-  const ouvrir=oui=>{pan.hidden=!oui;bt.setAttribute('aria-expanded',oui);if(oui)monter()};
-  const monter=()=>{const G=Object.entries(f.sug()),rien=h('p',{hidden:true,role:'status'},'Aucune suggestion avec ces mots.');
-    const D=G.map(([g,l],i)=>h('details',{class:'carte',open:!i},h('summary',{},g,h('em')),h('div',{class:'dans'},l.map(t=>h('button',{type:'button','data-s':t,onclick:()=>{bascule(t,!a(t));suivi()}},t)))));
-    const filtre=h('input',{type:'text',placeholder:'Chercher : gaz, racines, accès…','aria-label':'Chercher une suggestion',autocomplete:'off',oninput:()=>{const m=plat(filtre.value).split(/\s+/).filter(Boolean);let nb=0;D.forEach((g,i)=>{let n=0;for(const b of g.querySelectorAll('[data-s]')){const ok=m.every(x=>plat(b.dataset.s).includes(x));b.hidden=!ok;n+=ok}g.hidden=!n;g.open=m.length?n>0:!i;nb+=n});rien.hidden=nb>0}});
-    pan.replaceChildren(filtre,rien,...D,h('button',{class:'btn s',type:'button',onclick:()=>{ouvrir(false);bt.focus()}},'Fermer les suggestions'));suivi()};
-  pan.addEventListener('keydown',k=>{if(k.key==='Escape'){ouvrir(false);bt.focus()}});return {bt,pan,suivi}}
 function champ(o,f,maj=()=>etape()){
   if(!f)return null;if(f.y==='titre')return h('h3',{},f.l);
   const id=nid(),set=v=>{o[f.k]=v;change()},cl=f.w?'d':null;
   if(f.y==='area'){const a=h('textarea',{id,placeholder:f.h,rows:3,oninput:e=>set(e.target.value)});a.value=o[f.k]||'';
-    if(f.sug){const s=suggestions(f,t=>a.value.includes(t),(t,on)=>{const v=a.value;a.value=on?v.trimEnd()+(v.trim()?(/[\p{L}\p{N})»]$/u.test(v.trimEnd())?'. ':' '):'')+t:v.replace(' '+t,'').replace(t,'').replace(/^\s+/,'');set(a.value)});a.addEventListener('input',s.suivi);
-      return h('div',{class:cl},h('div',{class:'av'},lib(f,id),s.bt),a,s.pan)}
-    const b=f.auto&&h('button',{class:'btn s',type:'button',onclick:()=>{const t=f.auto(),old=a.value;if(!t)return toast(f.rien||'Remplis d’abord les résultats.');a.value=t;set(t);if(old.trim()&&old!==t)toast('Texte remplacé.','Annuler',()=>{a.value=old;set(old)})}},'Proposer un texte');
-    return h('div',{class:cl},b?h('div',{class:'av'},lib(f,id),b):lib(f,id),a)}
+    const b=f.auto&&h('button',{class:'btn s',type:'button',onclick:()=>{const t=f.auto(),old=a.value;if(!t)return toast('Remplis d’abord les résultats.');a.value=t;set(t);if(old.trim()&&old!==t)toast('Texte remplacé.','Annuler',()=>{a.value=old;set(old)})}},'Proposer un texte');
+    const lignesDe=()=>a.value.split('\n').map(x=>x.trim()).filter(Boolean),sg=f.sug&&suggestions(f,lignesDe,t=>{const l=lignesDe(),v=l.includes(t)?l.filter(x=>x!==t):[...l,t];a.value=v.join('\n');set(a.value)});
+    return h('div',{class:cl},b?h('div',{class:'av'},lib(f,id),b):lib(f,id),a,sg||null)}
   if(f.y==='multi'||f.y==='choix'){const m=f.y==='multi',n=nid();return h('fieldset',{class:cl,'aria-label':f.l},lib(f),h('div',{class:'ch'},f.o.map(v=>{const i=h('input',{type:m?'checkbox':'radio',name:n,onchange:e=>{if(m){const s=new Set(o[f.k]||[]);e.target.checked?s.add(v):s.delete(v);set(f.o.filter(x=>s.has(x)))}else set(v);if(f.maj)maj()},onclick:e=>{if(!m&&e.target.dataset.on){e.target.checked=false;delete e.target.dataset.on;set('')}else if(!m){for(const q of document.getElementsByName(n))delete q.dataset.on;e.target.dataset.on=1}}});
       i.checked=m?(o[f.k]||[]).includes(v):o[f.k]===v;if(!m&&i.checked)i.dataset.on=1;return h('label',{},i,h('span',{},f.cs?h('i',{class:'pt',style:'background:'+f.cs[v]}):null,f.lb?.[v]||v))})))}
   if(f.y==='photos')return photos(o,f,cl);if(f.y==='cartes')return cartes(o,f);if(f.y==='equipe')return equipe(o,f);if(f.y==='lignes')return lignes(o,f);if(f.y==='obs')return observ(o,f);
@@ -213,7 +254,7 @@ function champ(o,f,maj=()=>etape()){
 function photos(o,f,cl){const z=h('div',{class:cl}),L=()=>o[f.k]??=[];
   const add=async fs=>{let ko=0;for(const x of fs){if(f.max&&L().length>=f.max)break;try{L().push(await image(x,f.plan?3000:1600))}catch{ko++}}dessin();change();if(ko)toast(pl(ko,'fichier')+' illisible'+(ko>1?'s':'')+' : utilise une image JPG ou PNG.')};
   const dessin=()=>{const l=L();z.replaceChildren(lib(f)||'',h('div',{class:'ph'},l.map((p,i)=>{const c=h(f.com?'textarea':'input',{type:f.com?null:'text',rows:f.com?2:null,placeholder:f.cap||'Légende','aria-label':(f.com?'Commentaire':'Légende')+' de la photo '+(i+1),oninput:e=>{p.cap=e.target.value;change()}});c.value=p.cap||'';
-      return h('figure',{},h('img',{src:url(p.blob),alt:p.cap||'Photo '+(i+1)}),c,h('div',{class:'outils'},i?h('button',{class:'btn s',type:'button',onclick:()=>{l.splice(i-1,0,l.splice(i,1)[0]);dessin();change()}},'Avancer'):null,h('button',{class:'btn s',type:'button',onclick:()=>{l.splice(i,1);dessin();change();toast('Photo retirée.','Annuler',()=>{l.splice(i,0,p);dessin();change()})}},'Retirer')))}),
+      return h('figure',{},h('img',{src:url(p.blob),alt:p.cap||'Photo '+(i+1)}),f.plan?null:c,h('div',{class:'outils'},i?h('button',{class:'btn s',type:'button',onclick:()=>{l.splice(i-1,0,l.splice(i,1)[0]);dessin();change()}},'Avancer'):null,h('button',{class:'btn s',type:'button',onclick:()=>{l.splice(i,1);dessin();change();toast('Photo retirée.','Annuler',()=>{l.splice(i,0,p);dessin();change()})}},'Retirer')))}),
       !f.max||l.length<f.max?h('div',{class:'dep',ondragover:e=>{e.preventDefault();e.currentTarget.classList.add('sur')},ondragleave:e=>e.currentTarget.classList.remove('sur'),ondrop:e=>{e.preventDefault();add([...e.dataTransfer.files])}},h('div',{},f.plan?'Ajouter le plan':f.max===1?'Ajouter la photo':'Ajouter des photos',h('small',{},f.plan?'Image JPG ou PNG':'Photo ou fichier')),h('input',{type:'file',accept:'image/*',multiple:!f.max,'aria-label':'Ajouter : '+f.l,onchange:e=>add([...e.target.files])})):null))};
   dessin();return z}
 /* intervenants : rangés par entité ; les noms ajoutés restent sur cet appareil */
@@ -228,7 +269,7 @@ function equipe(o,f){const z=h('fieldset',{'aria-label':f.l,class:f.w?'d':null})
   const choisis=h('ul',{class:'pers'}),pan=h('div',{class:'pan',id:pid,hidden:true}),txt=h('span'),
     bt=h('button',{class:'btn s deroule',type:'button','aria-expanded':'false','aria-controls':pid,onclick:()=>ouvrir(pan.hidden)},txt);
   let maj=[],doigt=0;const ferme=()=>{ouvrir(false);bt.focus()};
-  const suivi=()=>{const l=noms(o[f.k]);choisis.hidden=f.un||!l.length;txt.textContent=f.un?l[0]||f.ch||'Choisir le contact':l.length?'Ajouter un intervenant':'Choisir les intervenants';
+  const suivi=()=>{const l=noms(o[f.k]);choisis.hidden=f.un||!l.length;txt.textContent=f.un?l[0]||'Choisir le contact':l.length?'Ajouter un intervenant':'Choisir les intervenants';
     if(!f.un)choisis.replaceChildren(...l.map(n=>h('li',{},n,h('button',{type:'button','aria-label':'Retirer '+n,onclick:()=>{const av=l.slice();bascule(n,false);toast(n+' retiré.','Annuler',()=>met(av));bt.focus()}},'×'))));maj.forEach(m=>m())};
   const ouvrir=oui=>{pan.hidden=!oui;bt.setAttribute('aria-expanded',oui);if(oui)monter()};
   const monter=()=>{maj=[];const sienne=f.un&&ANNUAIRE.find(x=>a(x.n))?.e||o.entite,E=[...EQUIPES].sort((x,y)=>(y===sienne)-(x===sienne));
@@ -239,11 +280,10 @@ function equipe(o,f){const z=h('fieldset',{'aria-label':f.l,class:f.w?'d':null})
         const ajout=()=>{const n=champN.value.trim().replace(/\s*[;,]\s*/g,' ').replace(/\s+/g,' ');if(!n)return champN.focus();if(!liste().some(x=>cle(x)===cle(n))){perso[e]=[...(perso[e]||[]),n];ajoutes(perso);dessin()}champN.value='';if(!a(n))f.un?met([n]):bascule(n,true);f.un?ferme():champN.focus()};
         maj.push(()=>{for(const i of L.querySelectorAll('input'))i.checked=a(i.dataset.n);const c=liste().filter(a).length;em.textContent=!c?'':f.un?'choisi':pl(c,'choisi')});dessin();
         return h('details',{class:'carte',open:e===sienne},h('summary',{},e,em),h('div',{class:'dans'},L,h('div',{class:'neuf'},champN,h('button',{class:'btn s',type:'button',onclick:ajout},'Ajouter'))))}),
-      h('div',{class:'outils'},h('button',{class:'btn s',type:'button',onclick:ferme},'Fermer la liste'),f.un&&o[f.k]?h('button',{class:'btn s',type:'button',onclick:()=>{met([]);ferme()}},f.nul||'Aucun contact'):null));maj.forEach(m=>m())};
+      h('div',{class:'outils'},h('button',{class:'btn s',type:'button',onclick:ferme},'Fermer la liste'),f.un&&o[f.k]?h('button',{class:'btn s',type:'button',onclick:()=>{met([]);ferme()}},'Aucun contact'):null));maj.forEach(m=>m())};
   z.append(lib(f),choisis,bt,pan);z.addEventListener('keydown',k=>{if(k.key==='Escape'&&!pan.hidden)ferme()});suivi();return z}
 function lignes(o,f){const z=h('div'),l=o[f.k]??=[];if(!l.length)l.push({t:''});
-  const s=f.sug&&suggestions(f,t=>l.some(x=>x.t.trim()===t),(t,on)=>{if(on){const v=l.find(x=>!x.t.trim());v?v.t=t:l.push({t})}else{l.splice(l.findIndex(x=>x.t.trim()===t),1);if(!l.length)l.push({t:''})}dessin();change()});
-  const dessin=foc=>{z.replaceChildren(h('div',{class:'av'},lib(f),s?s.bt:''),...l.map((x,i)=>{const a=h('textarea',{rows:1,style:'min-height:48px',placeholder:i?'':f.h,'aria-label':'Préconisation '+(i+1),oninput:e=>{x.t=e.target.value;change();s?.suivi()}});a.value=x.t;return h('div',{style:'display:flex;gap:8px;margin-bottom:8px'},a,h('button',{class:'x',type:'button','aria-label':'Retirer la préconisation '+(i+1),onclick:()=>{l.splice(i,1);if(!l.length)l.push({t:''});dessin();change();s?.suivi()}},'×'))}),h('button',{class:'btn s',type:'button',onclick:()=>{l.push({t:''});dessin(1)}},'Ajouter une préconisation'),s?s.pan:'');if(foc)[...z.querySelectorAll('textarea')].at(-1).focus()};dessin();return z}
+  const dessin=foc=>{z.replaceChildren(lib(f),...l.map((x,i)=>{const a=h('textarea',{rows:1,style:'min-height:48px',placeholder:i?'':f.h,'aria-label':'Préconisation '+(i+1),oninput:e=>{x.t=e.target.value;change()}});a.value=x.t;return h('div',{style:'display:flex;gap:8px;margin-bottom:8px'},a,h('button',{class:'x',type:'button','aria-label':'Retirer la préconisation '+(i+1),onclick:()=>{l.splice(i,1);if(!l.length)l.push({t:''});dessin();change()}},'×'))}),h('button',{class:'btn s',type:'button',onclick:()=>{l.push({t:''});dessin(1)}},'Ajouter une préconisation'),f.sug?suggestions(f,()=>l.map(x=>x.t.trim()),t=>{const i=l.findIndex(x=>x.t.trim()===t);if(i>=0){l.splice(i,1);if(!l.length)l.push({t:''})}else{const v=l.find(x=>!x.t.trim());v?v.t=t:l.push({t})}dessin();z.querySelector('details.sug').open=true;change()}):null);if(foc)[...z.querySelectorAll('textarea')].at(-1).focus()};dessin();return z}
 function observ(o,f){const z=h('div'),l=o[f.k]??=[],dlst=nid();
   const dessin=foc=>{z.replaceChildren(lib(f),h('datalist',{id:dlst},Object.keys(OBS).map(v=>h('option',{value:v}))),...l.map((x,i)=>{
       const sel=h('select',{'aria-label':'Constat '+(i+1),onchange:e=>{x.c=e.target.value;change()}},['','Repère','RAS','Défaut fonctionnel','Défaut structurel'].map(v=>h('option',{value:v},v||'Constat')));sel.value=x.c||'';
@@ -282,7 +322,7 @@ const nomFichier=()=>['ECORES-RI',String(cur.d.affaire||'').trim().replace(/[\\/
 function final(){const m=manques(),al=alertes(),liste=l=>h('div',{class:'mq'},l.map(x=>h('button',{type:'button',onclick:()=>etape(x.i,1)},x.l,h('u',{},TR().etapes[x.i].n)))),msg=h('p',{role:'status'}),b=h('button',{class:'btn',type:'button',id:'creer'},'Créer le rapport Word');let pret=null;
   const nb=(function c(o){return Array.isArray(o)?o.reduce((s,x)=>s+(x?.blob?1:c(x)),0):o&&typeof o==='object'&&!(o instanceof Blob)?Object.values(o).reduce((s,x)=>s+c(x),0):0})(cur.d);
   const enr=async()=>{const nom=nomFichier()+'.docx';try{await (dansAppli?viaAppli(nom,pret):telecharger(nom,pret));msg.textContent='Rapport enregistré. Ouvre-le dans Word pour le relire avant l’envoi.'}catch(e){msg.textContent=({declined:'Enregistrement annulé. Le rapport reste prêt.',rate_limited:'Une demande est déjà ouverte : réponds-y, ou réessaie dans un instant.'})[e?.code]||'L’enregistrement n’a pas abouti. Réessaie.'}};
-  b.onclick=async()=>{if(pret)return enr();b.disabled=true;try{await sauver();memo(Object.fromEntries(['contact1','tel1','contact2','tel2','equipe'].map(k=>[k,cur.d[k]||''])));pret=await Trame.build({...cur.d,tech_itv:camTous(cur.d)},{...TR(),pied:pied(cur.d),reseaux:presents(cur.d),puces:cur.d.prest||[],objets:[...(cur.d.prest||[]),...(cur.d.inst&&cur.d.objets_inst||[])],vols:vols(cur.d),noms:NOMS,fills:{det:VOL.det.fill,itv:VOL.itv.fill,inst:VOL.inst.fill},slug:s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-'),legende:{det:d=>{const l=(d.reseaux||[]).filter(x=>!/^(Non|Sans objet)$/.test(x.detecte||'')).map(x=>LEG[x.c]);return n=>!l.length||!Object.values(LEG).includes(n)||l.includes(n)}}},t=>msg.textContent=t);b.textContent='Enregistrer le rapport ('+(pret.size/1048576).toLocaleString('fr-FR',{maximumFractionDigits:1})+' Mo)';msg.textContent='Rapport prêt.';b.disabled=false;await enr()}catch(e){console.error(e);msg.textContent='Le rapport n’a pas pu être créé : '+e.message}b.disabled=false};
+  b.onclick=async()=>{if(pret)return enr();b.disabled=true;try{await sauver();memo(Object.fromEntries(['contact1','tel1','contact2','tel2','equipe'].map(k=>[k,cur.d[k]||''])));pret=await Trame.build({...cur.d,tech_itv:camTous(cur.d)},{...TR(),pied:pied(cur.d),reseaux:presents(cur.d),itvsyn:itvsyn(cur.d),puces:cur.d.prest||[],objets:[...(cur.d.prest||[]),...(cur.d.inst&&cur.d.objets_inst||[])],vols:vols(cur.d),noms:NOMS,fills:{det:VOL.det.fill,itv:VOL.itv.fill,inst:VOL.inst.fill},slug:s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-'),legende:{det:d=>{const l=(d.reseaux||[]).filter(x=>!/^(Non|Sans objet)$/.test(x.detecte||'')).map(x=>LEG[x.c]);return n=>!l.length||!Object.values(LEG).includes(n)||l.includes(n)}}},t=>msg.textContent=t);b.textContent='Enregistrer le rapport ('+(pret.size/1048576).toLocaleString('fr-FR',{maximumFractionDigits:1})+' Mo)';msg.textContent='Rapport prêt.';b.disabled=false;await enr()}catch(e){console.error(e);msg.textContent='Le rapport n’a pas pu être créé : '+e.message}b.disabled=false};
   return h('div',{},m.length?[h('p',{style:'margin-top:16px'},pl(m.length,'information')+' à compléter. Tu peux créer le rapport quand même et finir dans Word.'),liste(m)]:h('p',{style:'margin-top:16px'},'Toutes les informations principales sont remplies.'),al.length?[h('h3',{style:'margin-top:24px'},'À vérifier'),liste(al)]:null,
     h('div',{id:'sortie'},h('p',{},TR().titre+', '+(nb?pl(nb,'photo')+' ou plan'+(nb>1?'s':''):'sans photo')+'.'),h('p',{id:'nomf'},'Nom du fichier : ',h('b',{},nomFichier()+'.docx')),b,msg))}
 

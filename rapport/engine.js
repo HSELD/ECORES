@@ -67,9 +67,8 @@ const Trame = (() => {
     for(const v of ['det','itv','inst'])if(!V.includes(v))for(const p of ['v.','r.','x.'])drop(doc,p+v);
     for(const v of V.slice(1))drop(doc,'obl.'+v);
     const tech=V.flatMap(v=>data['tech_'+v]||[]).map(conf.slug);
-    api.keepRows('case.tech.',tech);for(const v of V)if(!data['tech_'+v]?.length)drop(bloc(doc,'v.'+v),'materiel');
+    api.keepRows('case.tech.',tech);if(!tech.length)drop(doc,'materiels');if(!V.length)drop(doc,'cadre');
     for(const v of V){const S=bloc(doc,'v.'+v),X=bloc(doc,'x.'+v);conf.fills[v](api,data,S,X);
-      if(V.length>1){const h=[...S.getElementsByTagNameNS(W,'t')][0];h.textContent=conf.noms[v]+' : '+(v==='inst'?'conditions et méthodes':'cadre et méthodes')}
       const fl=one(X,'facteurs-limitants'),q=clean(data['limites_'+v]).trim();if(q)text(fl,/[.!?…]$/.test(q)?q:q+'.');else{let p=fl.previousSibling;while(p&&p.localName!=='r')p=p.previousSibling;p?.remove();fl.remove()}}
     if(!['contact1','tel1','contact2','tel2'].some(k=>clean(data[k]).trim()))drop(doc,'contacts');else for(const i of [1,2])if(!clean(data['contact'+i]).trim()&&!clean(data['tel'+i]).trim())emptyCell(up(one(doc,'contact'+i),'tc'));
     put(doc,'entite-intervenante',data.entite,'keep');
@@ -78,8 +77,11 @@ const Trame = (() => {
       const k=tag(s).slice(4),v=k==='jur1'?(conf.pied.jur&&'  —  '+conf.pied.jur):conf.pied[k];
       if(v){text(s,v);s.replaceWith(...ct(s).childNodes)}else if(k==='jur')up(s,'p').remove();else s.remove()}
     put(doc,'valide-par',data.validepar,'keep');put(doc,'date-de-validation',iso(data.datevalid),'keep');
-    // tableau des réseaux présents, seul sur sa page : la conclusion commence toujours sur une nouvelle page
-    if(conf.reseaux.length){repeat(doc,'synthese-reseaux',conf.reseaux,(n,x)=>{n.getElementsByTagNameNS(W,'shd')[0].setAttributeNS(W,'w:fill',x.co.slice(1).toUpperCase());put(n,'reseau-present',x.nom);put(n,'inspecte',x.insp);put(n,'detecte-en-synthese',x.det)})}else drop(doc,'synthese-reseaux');
+    // tableau des réseaux présents, en tête de la page de conclusion
+    if(conf.reseaux.length){repeat(doc,'synthese-reseaux',conf.reseaux,(n,x)=>{n.getElementsByTagNameNS(W,'shd')[0].setAttributeNS(W,'w:fill',x.co.slice(1).toUpperCase());put(n,'reseau-present',x.nom);put(n,'presence',x.pres)});}else drop(doc,'synthese-reseaux');
+    // synthèse des tronçons inspectés : 4 chiffres sur une ligne
+    const si=conf.itvsyn;if(si){const b=bloc(doc,'synthese-itv');[['troncons',si.n],['lineaire-inspecte',si.lin],['sans-defaut',si.ok],['a-surveiller-non-inspecte',si.ko]].forEach(([k,v])=>put(b,'total-'+k,v));}else drop(doc,'synthese-itv');
+    if(conf.reseaux.length||si)bloc(doc,'titre-conclusion').getElementsByTagNameNS(W,'pageBreakBefore')[0]?.remove();else drop(doc,'synthese-titre');
     // conclusion et sections communes
     const t=k=>clean(data[k]).trim();
     if(t('objet'))put(doc,'objet',t('objet'));else drop(doc,'objet');
@@ -93,11 +95,12 @@ const Trame = (() => {
     const pre=(data.preconisations||[]).map(x=>clean(x.t).trim()).filter(Boolean),bp=bloc(doc,'preconisations');
     if(!pre.length)bp.remove();else{const ps=all(bp,'preconisation').map(s=>up(s,'p')),m=ps[0].cloneNode(true),ref=ps[0].previousSibling;ps.forEach(p=>p.remove());let at=ref;for(const x of pre){const n=m.cloneNode(true);text(one(n,'preconisation'),x);at.after(n);at=n}}
     const bl=bloc(doc,'plans'),body=doc.documentElement.firstElementChild;let nbp=0;
-    for(const v of ['det','itv','inst']){const b0=bloc(bl,'plan.'+v),L=V.includes(v)?data['plan_'+v]||[]:[];if(!L.length){b0.remove();continue}
-      // un plan par page ; un titre saisi remplace « Plan des réseaux », et la légende des réseaux ne suit pas un plan annexe titré
-      const vierge=b0.cloneNode(true);let at=b0;L.forEach((p,i)=>{const b=i?vierge.cloneNode(true):b0,titre=clean(p.cap).trim();if(i){at.after(b);at=b}if(titre)b.getElementsByTagNameNS(W,'t')[0].textContent=titre;
-        photo(b,'photo.plan',p,[25.7,11.8],{crop:false,alt:titre||'Plan'});if(i&&titre)[...b.getElementsByTagNameNS(W,'tbl')].at(-1)?.remove();else conf.legende?.[v]&&clearPlan(b,conf.legende[v](data));if(!nbp++)b.getElementsByTagNameNS(W,'pageBreakBefore')[0]?.remove()})}
+    // plan des réseaux : page paysage placée après les résultats de détection ; sans plan, ses sauts de section disparaissent
+    for(const [t,v] of [['plan-mid','det'],['plan-itv-mid','itv']]){const pm=bloc(doc,t),pd=V.includes(v)&&(data['plan_'+v]||[])[0];if(!pm)continue;if(pd){photo(pm,'photo.plan',pd,[25.7,11.8],{crop:false,alt:'Plan'});conf.legende?.[v]&&clearPlan(pm,conf.legende[v](data))}else pm.remove()}
+    for(const v of ['inst']){const b=bloc(bl,'plan.'+v),p=V.includes(v)&&(data['plan_'+v]||[])[0];if(!p){b.remove();continue}photo(b,'photo.plan',p,[25.7,11.8],{crop:false,alt:'Plan'});conf.legende?.[v]&&clearPlan(b,conf.legende[v](data));if(!nbp++)b.getElementsByTagNameNS(W,'pageBreakBefore')[0]?.remove()}
+    // la section qui suit le plan des réseaux ne commence pas par la page de couverture
     if(!nbp){const sp=bl.getElementsByTagNameNS(W,'sectPr')[0];bl.remove();body.lastElementChild.replaceWith(sp);const p=E(doc,'p'),pp=E(doc,'pPr'),st=E(doc,'pStyle');st.setAttributeNS(W,'w:val','Espace');pp.append(st);p.append(pp);sp.before(p)}
+    [...doc.getElementsByTagNameNS(W,'titlePg')].slice(1).forEach(n=>n.remove());
     for(let s;(s=[...doc.getElementsByTagNameNS(W,'sdt')].find(x=>tag(x).startsWith('bloc.')));)s.replaceWith(...ct(s).childNodes);
     let id=2000;for(const d of [doc,...Object.values(heads)]){for(const s of d.getElementsByTagNameNS(W,'sdt'))kid(pr(s),'id')?.setAttributeNS(W,'w:val',++id);for(const q of d.getElementsByTagNameNS(WP,'docPr'))q.setAttribute('id',++id);for(const q of d.getElementsByTagNameNS(PIC,'cNvPr'))q.setAttribute('id',++id)}
     step('Ajout des photos…');
