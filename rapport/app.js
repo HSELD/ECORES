@@ -114,9 +114,14 @@ det:{n:'Détection de réseaux',titre:'Rapport de détection de réseaux',img:'a
   fill(a,d,D,X){
     a.put(D,'projection',d.projection,'non précisée');if(!geo(d)&&!d.projection)a.up(a.one(D,'projection'),'tr').remove();
     const R=d.reseaux||[];if(!R.length)a.drop(X,'resultats');else a.repeat(X,'reseaux',R,(n,x)=>{a.put(n,'reseau',x.nom,'Autre réseau');const ty=types(x).join(', ');if(ty)a.put(n,'type-de-reseau',ty);else a.up(a.one(n,'type-de-reseau'),'p').remove();a.put(n,'detecte',x.detecte);a.put(n,'methode',x.methode);const vu=!/^(Non|Sans objet)$/.test(x.detecte||'');a.put(n,'classe-de-precision',vu?x.classe:'');a.put(n,'profondeur',vu?metres(x.prof):'');a.put(n,'observations',x.obs)},x=>x.c);
-    const P=d.photos||[],Q=R.filter(x=>x.photos?.length),b=a.bloc(X,'reperage');if(!P.length&&!Q.length&&!d.commentaire?.trim())return b.remove();
+    /* fiches par réseau : une par réseau recherché (sauf « Sans objet »), avec sa synthèse et ses photos */
+    const P=d.photos||[],Q=R.filter(x=>x.detecte!=='Sans objet'),b=a.bloc(X,'reperage');if(!P.length&&!Q.length&&!d.commentaire?.trim())return b.remove();
     const m=a.bloc(b,'photos-reseau'),vide=m.cloneNode(true);let at=m;
-    for(const x of Q){const n=vide.cloneNode(true),nom=x.c==='autre'?x.nom||'Autre réseau':RES.find(r=>r[0]===x.c)[1];at.after(n);at=n;a.put(n,'reseau-photographie',nom+(types(x).length?' : '+types(x).join(', '):''));a.pairs(n,x.photos,j=>nom+', photo '+(j+1))}
+    Q.forEach((x,i)=>{const n=vide.cloneNode(true),nom=x.c==='autre'?x.nom||'Autre réseau':RES.find(r=>r[0]===x.c)[1],ty=types(x).join(', '),vu=!/^(Non|Sans objet)$/.test(x.detecte||'');at.after(n);at=n;
+      a.put(n,'fr-numero',String(i+1));a.put(n,'reseau-photographie',nom+(ty?' : '+ty:''));a.put(n,'fr-origine',nom);a.put(n,'fr-type',ty);a.put(n,'fr-detecte',x.detecte);a.put(n,'fr-methode',x.methode);a.put(n,'fr-classe',vu?x.classe:'');
+      if(x.obs?.trim())a.put(n,'fr-synthese',x.obs);else a.bloc(n,'fr-synthese')?.remove();
+      if(x.photos?.length)a.pairs(n,x.photos,j=>nom+', photo '+(j+1));else a.up(a.one(n,'rep.photos'),'tbl').remove()});
+    if(!Q.length)a.bloc(b,'titre-fiches-reseau')?.remove();
     m.remove();if(d.commentaire?.trim())a.put(b,'commentaire',d.commentaire);else a.up(a.one(b,'commentaire'),'p').remove();if(P.length)a.pairs(b,P,i=>'Photo '+(i+1));else a.up(a.one(b,'rep.photos'),'tbl').remove()}},
 
 itv:{n:'Inspection vidéo',titre:'Rapport d’inspection vidéo',img:'a/cover_itv.jpg',acc:'Inspection vidéo · Localisation · Plan',ex:'ex. : contrôle du réseau d’eaux usées',file:'Rapport_Inspection_Video',
