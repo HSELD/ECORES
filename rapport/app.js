@@ -99,7 +99,7 @@ const CHANTIER={k:'chantier',n:'Chantier',t:'Le chantier',p:'Ces informations se
   {k:'equipe',l:'Réalisée par',y:'equipe',r:1},
   {y:'titre',l:'Contacts affichés dans le rapport'},
   {k:'contact1',l:'Contact intervention',w:1,y:'equipe',un:1,tel:'tel1'},{k:'tel1',l:'Téléphone',y:'tel',w:1},{k:'contact2',l:'Contact affaire',w:1,y:'equipe',un:1,tel:'tel2'},{k:'tel2',l:'Téléphone',y:'tel',w:1}]};
-const FIN={k:'fin',n:'Créer le Word',t:'Vérifier et créer le rapport'};
+const FIN={k:'fin',n:'Créer le rapport',t:'Vérifier et créer le rapport'};
 
 /* ---------- les trois volets du rapport unique ---------- */
 const VOL={
@@ -233,13 +233,43 @@ let base=null,mem=new Map;
 const ouvrir=()=>new Promise(ok=>{try{const r=indexedDB.open('ecores-rapports',1);r.onupgradeneeded=()=>r.result.createObjectStore('r',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=r.onblocked=()=>ok(null)}catch{ok(null)}});
 const tx=(m,f)=>new Promise((ok,ko)=>{const t=base.transaction('r',m),q=f(t.objectStore('r'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>ko(t.error)});
 const tous=async()=>base?tx('readonly',s=>s.getAll()):[...mem.values()];
-const ranger=async r=>{if(base)await tx('readwrite',s=>s.put(r));else mem.set(r.id,r)};
-const jeter=async id=>{if(base)await tx('readwrite',s=>s.delete(id));else mem.delete(id)};
+const rangerLocal=async r=>{if(base)await tx('readwrite',s=>s.put(r));else mem.set(r.id,r)};
+const ranger=async r=>{await rangerLocal(r);Synchro.modifie(r.id)};
+const jeterLocal=async id=>{if(base)await tx('readwrite',s=>s.delete(id));else mem.delete(id)};
+const jeter=async id=>{await jeterLocal(id);Synchro.supprime(id)};
 const memo=(v)=>{try{if(v)localStorage.setItem('ecores-contacts',JSON.stringify(v));else return JSON.parse(localStorage.getItem('ecores-contacts')||'{}')}catch{return {}}};
 
 let cur=null,pas=0,minut=0,dl=null;
+/* ---------- enregistrement automatique sur le compte ECORES ---------- */
+/* Les photos et plans (Blob) voyagent à part : dans le document, { $f: clé } ; clé = empreinte du contenu. */
+const cleBlob=new WeakMap,blobDeCle=new Map;
+async function empreinte(b){if(cleBlob.has(b))return cleBlob.get(b);let k;
+ try{const d=new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer()));k='h'+Array.from(d.slice(0,16),x=>x.toString(16).padStart(2,'0')).join('')}catch(e){k='r'+gid()}
+ cleBlob.set(b,k);blobDeCle.set(k,b);return k}
+async function versDoc(v){if(v instanceof Blob)return {$f:await empreinte(v),t:v.type||''};
+ if(Array.isArray(v)){const o=[];for(const x of v)o.push(await versDoc(x));return o}
+ if(v&&typeof v==='object'){const o={};for(const k of Object.keys(v))o[k]=await versDoc(v[k]);return o}return v}
+async function depuisDoc(v,lire){if(v&&typeof v==='object'&&!Array.isArray(v)&&typeof v.$f==='string'){let b=blobDeCle.get(v.$f);if(!b){b=await lire(v.$f);if(v.t&&b.type!==v.t)b=new Blob([b],{type:v.t});cleBlob.set(b,v.$f);blobDeCle.set(v.$f,b)}return b}
+ if(Array.isArray(v)){const o=[];for(const x of v)o.push(await depuisDoc(x,lire));return o}
+ if(v&&typeof v==='object'){const o={};for(const k of Object.keys(v))o[k]=await depuisDoc(v[k],lire);return o}return v}
+const clesDoc=(v,l=[])=>{if(Array.isArray(v))v.forEach(x=>clesDoc(x,l));else if(v&&typeof v==='object'){if(typeof v.$f==='string')l.push(v.$f);else Object.values(v).forEach(x=>clesDoc(x,l))}return l};
+const lireRapport=async id=>base?tx('readonly',s=>s.get(id)):mem.get(id);
+const SYN={outil:'rapports',
+ locaux:async()=>(await tous().catch(()=>[])).map(r=>r.id),
+ exporter:async id=>{const r=cur&&cur.id===id?cur:await lireRapport(id);return r?{id:r.id,maj:r.maj,pas:r.pas||0,d:await versDoc(r.d)}:null},
+ fichiers:doc=>[...new Set(clesDoc(doc.d))],
+ lireFichierLocal:async k=>blobDeCle.get(k)||null,
+ titre:doc=>[doc.d&&doc.d.client,doc.d&&doc.d.affaire].filter(Boolean).join(' · ')||'Rapport sans nom',
+ importer:async(id,doc,lire)=>{if(cur&&cur.id===id)return false;if(!doc||doc.id!==id)return false;
+  await rangerLocal({id,maj:doc.maj||Date.now(),pas:doc.pas||0,d:await depuisDoc(doc.d,lire)});if(!cur)accueil()},
+ supprimerLocal:async id=>{if(cur&&cur.id===id){cur=null;toast('Ce rapport a été supprimé ou n’est plus partagé.');}await jeterLocal(id);if(!cur)accueil()},
+ etat:t=>etat(t),
+ liste:()=>{if(!cur)accueil()},
+ message:t=>toast(t)};
+window.RapportPDF=Synchro.disponible()?(docx,avance)=>Synchro.pdf(docx,avance):null;
+
 const etat=t=>$('#etat').textContent=t;
-async function sauver(){clearTimeout(minut);if(!cur)return;cur.maj=Date.now();try{await ranger(cur);etat(base?'Brouillon enregistré sur cet appareil':'Brouillon gardé tant que la page reste ouverte')}catch{etat('Brouillon non enregistré : espace plein sur cet appareil')}}
+async function sauver(){clearTimeout(minut);if(!cur)return;cur.maj=Date.now();try{await ranger(cur);if(!Synchro.actif)etat(base?'Brouillon enregistré sur cet appareil':'Brouillon gardé tant que la page reste ouverte')}catch{etat('Brouillon non enregistré : espace plein sur cet appareil')}}
 function change(){clearTimeout(minut);etat('Enregistrement…');minut=setTimeout(sauver,500);apercu();marques()}
 let tmr;function toast(t,b,f){const z=$('#toast');clearTimeout(tmr);z.replaceChildren(t,...(b?[h('button',{onclick:()=>{z.hidden=true;f()}},b)]:[]));z.hidden=false;tmr=setTimeout(()=>z.hidden=true,7000)}
 
@@ -387,21 +417,23 @@ function etape(n=pas,foc){const E=TR().etapes;pas=Math.max(0,Math.min(n,E.length
   apercu();marques();if(foc){scrollTo(0,$('header').offsetHeight);$('#q h2').focus({preventScroll:true})}}
 /* toujours ECORES-RI_N°affaire ; les caractères interdits dans un nom de fichier deviennent des tirets */
 const nomFichier=()=>['ECORES-RI',String(cur.d.affaire||'').trim().replace(/[\\/:*?"<>|\s]+/g,'-').replace(/^[-.]+|[-.]+$/g,'').slice(0,60)].filter(Boolean).join('_');
-function final(){const m=manques(),al=alertes(),liste=l=>h('div',{class:'mq'},l.map(x=>h('button',{type:'button',onclick:()=>etape(x.i,1)},x.l,h('u',{},TR().etapes[x.i].n)))),msg=h('p',{role:'status'}),b=h('button',{class:'btn',type:'button',id:'creer'},'Créer le rapport Word');let pret=null;
+function final(){const m=manques(),al=alertes(),liste=l=>h('div',{class:'mq'},l.map(x=>h('button',{type:'button',onclick:()=>etape(x.i,1)},x.l,h('u',{},TR().etapes[x.i].n)))),msg=h('p',{role:'status'}),b=h('button',{class:'btn',type:'button',id:'creer'},'Créer le rapport Word'),b2=h('button',{class:'btn',type:'button',id:'creer-pdf'},'Créer le rapport PDF');let pret=null;
   const nb=(function c(o){return Array.isArray(o)?o.reduce((s,x)=>s+(x?.blob?1:c(x)),0):o&&typeof o==='object'&&!(o instanceof Blob)?Object.values(o).reduce((s,x)=>s+c(x),0):0})(cur.d);
   const enr=async()=>{const nom=nomFichier()+'.docx';try{await (dansAppli?viaAppli(nom,pret):telecharger(nom,pret));msg.textContent='Rapport enregistré. Ouvre-le dans Word pour le relire avant l’envoi.'}catch(e){msg.textContent=({declined:'Enregistrement annulé. Le rapport reste prêt.',rate_limited:'Une demande est déjà ouverte : réponds-y, ou réessaie dans un instant.'})[e?.code]||'L’enregistrement n’a pas abouti. Réessaie.'}};
-  b.onclick=async()=>{if(pret)return enr();b.disabled=true;try{await sauver();memo(Object.fromEntries(['contact1','tel1','contact2','tel2','equipe'].map(k=>[k,cur.d[k]||''])));pret=await Trame.build({...cur.d,tech_itv:camTous(cur.d)},{...TR(),pied:pied(cur.d),reseaux:presents(cur.d),itvsyn:itvsyn(cur.d),puces:cur.d.prest||[],objets:[...(cur.d.prest||[]),...(cur.d.inst&&cur.d.objets_inst||[])],vols:vols(cur.d),noms:NOMS,fills:{det:VOL.det.fill,itv:VOL.itv.fill,inst:VOL.inst.fill},slug:s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-'),legende:{det:d=>{const l=(d.reseaux||[]).filter(x=>!/^(Non|Sans objet)$/.test(x.detecte||'')).map(x=>LEG[x.c]);return n=>!l.length||!Object.values(LEG).includes(n)||l.includes(n)}}},t=>msg.textContent=t);b.textContent='Enregistrer le rapport ('+(pret.size/1048576).toLocaleString('fr-FR',{maximumFractionDigits:1})+' Mo)';msg.textContent='Rapport prêt.';b.disabled=false;await enr()}catch(e){console.error(e);msg.textContent='Le rapport n’a pas pu être créé : '+e.message}b.disabled=false};
+  const fabriquer=async()=>{if(pret)return;await sauver();memo(Object.fromEntries(['contact1','tel1','contact2','tel2','equipe'].map(k=>[k,cur.d[k]||''])));pret=await Trame.build({...cur.d,tech_itv:camTous(cur.d)},{...TR(),pied:pied(cur.d),reseaux:presents(cur.d),itvsyn:itvsyn(cur.d),puces:cur.d.prest||[],objets:[...(cur.d.prest||[]),...(cur.d.inst&&cur.d.objets_inst||[])],vols:vols(cur.d),noms:NOMS,fills:{det:VOL.det.fill,itv:VOL.itv.fill,inst:VOL.inst.fill},slug:s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-'),legende:{det:d=>{const l=(d.reseaux||[]).filter(x=>!/^(Non|Sans objet)$/.test(x.detecte||'')).map(x=>LEG[x.c]);return n=>!l.length||!Object.values(LEG).includes(n)||l.includes(n)}}},t=>msg.textContent=t);b.textContent='Enregistrer le rapport Word ('+(pret.size/1048576).toLocaleString('fr-FR',{maximumFractionDigits:1})+' Mo'+')'};b.onclick=async()=>{b.disabled=b2.disabled=true;try{const neuf=!pret;await fabriquer();if(neuf)msg.textContent='Rapport prêt.';await enr()}catch(e){console.error(e);msg.textContent='Le rapport n’a pas pu être créé : '+e.message}b.disabled=b2.disabled=false};b2.onclick=async()=>{b.disabled=b2.disabled=true;try{await fabriquer();if(!window.RapportPDF){msg.textContent='Le PDF se crée dans l’appli ECORES, connecté à ton compte (sur le site ou le téléphone). Ici, enregistre le Word avec le bouton d’à côté.';return}const nom=nomFichier()+'.pdf',pdf=await window.RapportPDF(pret,t=>msg.textContent=t);await (dansAppli?viaAppli(nom,pdf):telecharger(nom,pdf));msg.textContent='Rapport PDF enregistré. Relis-le avant l’envoi : la mise en page peut différer un peu du Word.'}catch(e){console.error(e);msg.textContent=({session:'Reconnecte-toi à l’appli pour créer le PDF.',config:'Le PDF se crée dans l’appli ECORES sur le site ou le téléphone, connecté à ton compte.','hors-appli':'Le PDF se crée dans l’appli ECORES sur le site ou le téléphone, connecté à ton compte.',reseau:'Pas de réseau : le PDF demande une connexion. Le Word, lui, reste disponible.','pdf-config':'La conversion PDF n’est pas encore activée sur le script Google (service Drive API à ajouter).',pdf:'La conversion en PDF a échoué. Réessaie, ou enregistre le Word.','trop-lourd':'Rapport trop lourd pour la conversion (plus de 32 Mo).',declined:'Enregistrement annulé.'})[e&&e.code]||'Le PDF n’a pas pu être créé : '+((e&&e.message)||(e&&e.code)||'erreur')}b.disabled=b2.disabled=false};
   return h('div',{},m.length?[h('p',{style:'margin-top:16px'},pl(m.length,'information')+' à compléter. Tu peux créer le rapport quand même et finir dans Word.'),liste(m)]:h('p',{style:'margin-top:16px'},'Toutes les informations principales sont remplies.'),al.length?[h('h3',{style:'margin-top:24px'},'À vérifier'),liste(al)]:null,
-    h('div',{id:'sortie'},h('p',{},TR().titre+', '+(nb?pl(nb,'photo')+' ou plan'+(nb>1?'s':''):'sans photo')+'.'),h('p',{id:'nomf'},'Nom du fichier : ',h('b',{},nomFichier()+'.docx')),b,msg))}
+    h('div',{id:'sortie'},h('p',{},TR().titre+', '+(nb?pl(nb,'photo')+' ou plan'+(nb>1?'s':''):'sans photo')+'.'),h('p',{id:'nomf'},'Nom du fichier : ',h('b',{},nomFichier()+'.docx')),h('div',{class:'boutons-rapport',style:'display:flex;flex-wrap:wrap;gap:10px'},b,b2),msg))}
 
 /* ---------- accueil ---------- */
-async function accueil(){if(cur)await sauver();cur=null;$('#redac').hidden=true;$('#debut').hidden=false;$('#accueil').hidden=true;etat('');
+async function accueil(){if(cur)await sauver();cur=null;$('#redac').hidden=true;$('#debut').hidden=false;$('#accueil').hidden=true;etat(Synchro.actif?Synchro.texte():'');
   const l=(await tous().catch(()=>[])).sort((a,b)=>b.maj-a.maj);$('#encours').hidden=!l.length;
-  $('#liste').replaceChildren(...l.map(r=>{let arme=0;migrer(r);const x=h('button',{class:'btn s',type:'button',onclick:async e=>{if(!arme){arme=1;e.target.textContent='Confirmer la suppression';setTimeout(()=>{arme=0;x.textContent='Supprimer'},4000);return}await jeter(r.id);accueil()}},'Supprimer');
-    return h('div',{class:'rp'},h('div',{},h('b',{},[r.d.client,r.d.affaire].filter(Boolean).join(' · ')||'Sans nom'),h('small',{},vols(r.d).map(v=>NOMS[v]).join(', ')+', modifié le '+new Date(r.maj).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}))),h('button',{class:'btn s y',type:'button',onclick:()=>ouvre(r)},'Reprendre'),x)}))}
+  $('#liste').replaceChildren(...l.map(r=>{let arme=0;migrer(r);const inf=Synchro.info(r.id);const x=!inf.moi?null:h('button',{class:'btn s',type:'button',onclick:async e=>{if(!arme){arme=1;e.target.textContent='Confirmer la suppression';setTimeout(()=>{arme=0;x.textContent='Supprimer'},4000);return}await jeter(r.id);accueil()}},'Supprimer');
+    const pa=Synchro.peutPartager(r.id)?h('button',{class:'btn s',type:'button',onclick:async e=>{e.target.disabled=true;try{const oui=!inf.partage;await Synchro.partager(r.id,oui);toast(oui?'Rapport partagé : chacun peut l’ouvrir et le compléter.':'Ce rapport n’est plus partagé.')}catch(er){toast('Partage impossible ('+(er&&er.code==='reseau'?'pas de réseau':(er&&er.code)||'erreur')+')')}e.target.disabled=false}},inf.partage?'Ne plus partager':'Partager'):null;
+    const lp=!Synchro.actif?null:!inf.moi?h('span',{class:'partage'},'Partagé par ',h('b',{},inf.proprietaire)):inf.partage?h('span',{class:'partage'},'Partagé avec l’équipe'):null;
+    return h('div',{class:'rp'},h('div',{},h('b',{},[r.d.client,r.d.affaire].filter(Boolean).join(' · ')||'Sans nom'),h('small',{},vols(r.d).map(v=>NOMS[v]).join(', ')+', modifié le '+new Date(r.maj).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})),lp),h('button',{class:'btn s y',type:'button',onclick:()=>ouvre(r)},'Reprendre'),pa,x)}))}
 function ouvre(r){cur=migrer(r);$('#debut').hidden=true;$('#redac').hidden=false;$('#accueil').hidden=false;etape(r.pas||0);scrollTo(0,0)}
 function nouveau(){const c=memo();for(const i of [1,2]){const x=ANNUAIRE.find(x=>cle(x.n)===cle(c['contact'+i]||''));if(x){c['contact'+i]=x.n;if(x.t)c['tel'+i]=x.t}}ouvre({id:gid(),maj:Date.now(),pas:0,d:{prest:[],contact1:c.contact1||'',tel1:c.tel1||'',contact2:c.contact2||'',tel2:c.tel2||'',equipe:c.equipe||''}})}
 $('#go').onclick=nouveau;$('#accueil').onclick=accueil;
 addEventListener('pagehide',()=>{if(cur)sauver()});
-(async()=>{base=await ouvrir();accueil()})();
+(async()=>{base=await ouvrir();await accueil();Synchro.demarrer(SYN)})();
 }

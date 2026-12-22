@@ -48,6 +48,7 @@ h2{font-weight:800}h3{font-weight:700}
 .btn.y{background:var(--jaune);border-color:var(--jaune);color:var(--encre)}
 .btn.y:hover{background:#FFB61C;border-color:#FFB61C}
 .btn.s{border-width:1px;font-weight:500}
+.rp .partage{display:block;font-size:13px;color:var(--mut,#59636A);margin-top:2px}.rp .partage b{font-weight:600}
 </style></head><body>
 <style>
 header{background:#fff;color:#1d1d1b;border-bottom:5px solid var(--y)}
@@ -167,6 +168,88 @@ input:not([type=checkbox],[type=radio],[type=file]):focus,textarea:focus,select:
 </style>
 <main id="redac" hidden><div class="w"><nav id="etapes" aria-label="Étapes du rapport"></nav><section id="q"></section><aside aria-label="Aperçu de la couverture"><div class="a4" id="a4"></div><p>Aperçu de la couverture</p></aside></div></main>
 <div id="toast" hidden role="status"></div>
+<script>
+/* ===== Enregistrement automatique sur le compte ECORES (Drive), par l'appli ===== */
+const Synchro=(()=>{
+ const dansApp=window.parent!==window,MORCEAU=4*1024*1024,attente={};
+ let C=null,E={docs:{}},cleE='',num=0,minuteur=0,enCours=false,relance=false,etat='off',dist={},compte='',derniereLecture=0,lectureEnCours=null;
+ const S={actif:false};
+ window.addEventListener('message',e=>{const d=e.data;if(e.source!==window.parent||!d||d.ecores!=='serveur-fait')return;const f=attente[d.id];if(f){delete attente[d.id];f(d)}});
+ function appel(action,donnees,delai){return new Promise((ok,ko)=>{if(!dansApp)return ko({code:'hors-appli'});const id=++num;
+  const t=setTimeout(()=>{if(attente[id]){delete attente[id];ko({code:'reseau'})}},delai||250000);
+  attente[id]=d=>{clearTimeout(t);if(d.compte)compte=d.compte;if(d.ok&&d.reponse&&d.reponse.ok)ok(d.reponse);else ko({code:(d.reponse&&d.reponse.erreur)||d.code||'erreur'})};
+  window.parent.postMessage({ecores:'serveur',id,action,donnees},'*')})}
+ const garder=()=>{if(cleE)try{localStorage.setItem(cleE,JSON.stringify(E))}catch(e){}};
+ const st=cle=>E.docs[cle]||(E.docs[cle]={version:0,sale:0,envoyes:[]});
+ const TXT={ok:'Enregistré sur ton compte',envoi:'Enregistrement…',lecture:'Mise à jour…',attente:'Enregistré sur l’appareil, envoi au retour du réseau',session:'Reconnecte-toi pour enregistrer',erreur:'Enregistrement en échec, nouvel essai bientôt',off:'Sur cet appareil'};
+ function signaler(x){etat=x;if(C&&C.etat)C.etat(TXT[x]||x,x)}
+ function erreurVersEtat(e){const c=e&&e.code;if(c==='config'||c==='hors-appli'||c==='action')return 'off';if(c==='session')return 'session';if(c==='reseau'||navigator.onLine===false)return 'attente';return 'erreur'}
+ async function b64(blob){const u=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
+ async function envoyerFichier(cle,blob){const total=Math.max(1,Math.ceil(blob.size/MORCEAU));if(total>8)throw {code:'trop-lourd'};
+  for(let i=0;i<total;i++){const r=await appel('fichier_ecrire',{cle,type:blob.type||'',morceau:i,total,b64:await b64(blob.slice(i*MORCEAU,(i+1)*MORCEAU))});if(r.deja)break}}
+ async function lireFichier(cle){const parts=[];let debut=0,taille=1,type='';
+  while(debut<taille){const r=await appel('fichier_lire',{cle,debut});taille=r.taille;type=r.type||'';const bin=atob(r.b64||''),u=new Uint8Array(bin.length);
+   for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);if(!u.length)break;parts.push(u);debut+=u.length}
+  return new Blob(parts,{type})}
+ function planifier(d){clearTimeout(minuteur);minuteur=setTimeout(pousser,d==null?2500:d)}
+ async function pousser(){if(!S.actif)return;if(enCours){relance=true;return}enCours=true;clearTimeout(minuteur);
+  try{const sales=Object.keys(E.docs).filter(k=>E.docs[k].sale);if(!sales.length){signaler('ok');return}
+   signaler('envoi');
+   for(const cle of sales){const s=E.docs[cle];if(!s||!s.sale)continue;const marque=s.sale;
+    if(s.supprime){if(s.version){try{await appel('doc_supprimer',{id:cle})}catch(e){if(e.code!=='proprietaire')throw e}}delete E.docs[cle];delete dist[cle];garder();continue}
+    const doc=await C.exporter(cle);
+    if(!doc){delete E.docs[cle];garder();continue}
+    for(const f of C.fichiers(doc))if(!s.envoyes.includes(f)){const b=await C.lireFichierLocal(f);if(b)await envoyerFichier(f,b);s.envoyes.push(f);garder()}
+    const r=await appel('doc_ecrire',{id:cle,outil:C.outil,titre:String(C.titre(doc)||'Sans titre'),contenu:JSON.stringify(doc),base:s.version});
+    s.version=r.version;if(s.sale===marque)s.sale=0;
+    dist[cle]=Object.assign({moi:true,partage:false},dist[cle]||{},{version:r.version});
+    if(r.conflit&&C.message)C.message('« '+(C.titre(doc)||'Document')+' » avait aussi été modifié sur un autre appareil : ta version a été enregistrée par-dessus.');
+    garder()}
+   signaler(Object.values(E.docs).some(s=>s.sale)?'envoi':'ok')}
+  catch(e){console.warn('Synchro',e);const x=erreurVersEtat(e);signaler(x);if(x==='off'){S.actif=false;return}
+   if(e&&e.code==='acces'){/* document qui n'est plus partagé : on relit la liste */setTimeout(tirer,1000)}
+   if(e&&e.code==='trop-lourd'&&C.message)C.message('Un fichier dépasse 32 Mo : il reste sur cet appareil seulement.');
+   minuteur=setTimeout(pousser,x==='attente'?20000:45000)}
+  finally{enCours=false;if(relance){relance=false;planifier(500)}}}
+ async function tirer(){if(!S.actif)return;if(lectureEnCours)return lectureEnCours;
+  lectureEnCours=(async()=>{try{signaler('lecture');derniereLecture=Date.now();
+   const r=await appel('docs_liste',{outil:C.outil}),vus=new Set,neuf={};
+   for(const m of r.docs){vus.add(m.id);neuf[m.id]=m;const s=E.docs[m.id];
+    if(s&&s.version>=m.version)continue;
+    if(s&&s.sale)continue;
+    const d=await appel('doc_lire',{id:m.id});let doc;try{doc=JSON.parse(d.contenu)}catch(e){continue}
+    if(await C.importer(m.id,doc,lireFichier)===false)continue;
+    const n=st(m.id);n.version=d.version;n.sale=0;n.envoyes=C.fichiers(doc);garder()}
+   dist=neuf;
+   for(const k of Object.keys(E.docs)){const s=E.docs[k];if(!vus.has(k)&&s.version&&!s.sale){await C.supprimerLocal(k);delete E.docs[k];garder()}}
+   for(const k of await C.locaux())if(!E.docs[k]){st(k).sale=Date.now()}
+   garder();if(C.liste)C.liste();signaler('ok');await pousser()}
+  catch(e){console.warn('Synchro',e);const x=erreurVersEtat(e);signaler(x);if(x==='off')S.actif=false;else setTimeout(tirer,x==='attente'?20000:60000)}
+  finally{lectureEnCours=null}})();return lectureEnCours}
+ S.demarrer=async conf=>{C=conf;let ses=null;try{ses=JSON.parse(localStorage.getItem('hse-session')||'null')}catch(e){}
+  if(!dansApp||!ses||!ses.identifiant){signaler('off');return}
+  S.actif=true;cleE='synchro-'+C.outil+'-'+ses.identifiant;try{E=JSON.parse(localStorage.getItem(cleE)||'null')||{docs:{}}}catch(e){E={docs:{}}}
+  addEventListener('online',()=>{tirer()});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-derniereLecture>60000)tirer();if(document.visibilityState==='hidden')pousser()});
+  await tirer()};
+ S.modifie=cle=>{if(!S.actif||!cle)return;const s=st(cle);s.sale=Date.now();s.supprime=0;garder();signaler('envoi');planifier()};
+ S.supprime=cle=>{if(!S.actif||!cle)return;const s=st(cle);s.sale=Date.now();s.supprime=1;garder();planifier(300)};
+ S.info=cle=>{const m=dist[cle];return m?{moi:m.moi!==false,partage:!!m.partage,proprietaire:m.proprietaire||'',modifiePar:m.modifiePar||''}:{moi:true,partage:false,proprietaire:'',modifiePar:''}};
+ S.peutPartager=cle=>S.actif&&!!dist[cle]&&dist[cle].moi!==false;
+ S.partager=async(cle,oui)=>{const r=await appel('doc_partager',{id:cle,partage:!!oui});if(dist[cle])dist[cle].partage=r.partage;if(C.liste)C.liste();return r.partage};
+ S.fichier=async cle=>{if(!S.actif)return null;try{return await lireFichier(cle)}catch(e){return null}};
+ S.tirer=()=>tirer();
+ S.etat=()=>etat;S.texte=()=>TXT[etat]||'';
+ /* Rapport Word -> PDF par le script Google */
+ S.pdf=async(docx,avance)=>{const cle='tmp-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  avance&&avance('Envoi du rapport Word…');await envoyerFichier(cle,docx);
+  avance&&avance('Conversion en PDF…');const r=await appel('pdf',{cle},300000);
+  avance&&avance('Récupération du PDF…');const pdf=await lireFichier(r.cle);
+  appel('fichier_supprimer',{cle:r.cle}).catch(()=>{});
+  return new Blob([pdf],{type:'application/pdf'})};
+ S.disponible=()=>dansApp&&(()=>{try{return !!JSON.parse(localStorage.getItem('hse-session')||'null')}catch(e){return false}})();
+ return S})();
+</script>
 <script src="jszip.min.js" defer></script>
 <script src="engine.js" defer></script><script src="app.js" defer></script>
 </body></html>
