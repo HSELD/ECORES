@@ -67,7 +67,7 @@ const Moteur = (() => {
       mets('CENTRE', v.centre); mets('TICKET', v.ticket); mets('VATT', fr(v.vatt)); m.VATT_ISO = v.vatt || '';
     }
     if (type === 'hauteur') { mets('DFORM', fr(v.dform)); mets('ORG', v.org); m.AUX = noms(v).length > 1 ? 'aux techniciens suivants' : 'au technicien suivant'; }
-    if (type === 'patronale') { mets('CONTRAT', v.contrat); m.CONTRATP = 'en '; mets('POSTE', de(v.poste)); mets('DEPUIS', fr(v.depuis)); }
+    if (type === 'patronale') { mets('CONTRAT', v.contrat); m.CONTRATP = 'en '; mets('POSTE', de(v.poste)); }
     if (type === 'delegation') { mets('QUALITE', v.qualite ? de(v.qualite) : ''); mets('OBJET', (v.objet || '').trim().replace(/\.$/, '')); }
     return m;
   }

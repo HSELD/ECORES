@@ -142,9 +142,9 @@ const T = {
     ['Délégataire',['civ',...id,'ne','qualite']],['Pouvoir confié',['objet','val']],['Délégant',['sign','signciv','signne','lieu','date']]],
     q:{ne:{l:'Date de naissance',t:'date'},qualite:{l:'En sa qualité de',p:'préventeur HSE'},objet:{l:'Peut signer',t:'lines',d:'tout formulaire et document nécessaires à l’établissement des Plans De Prévention avec les clients de la société'},
       val:{l:'Délégation limitée au',t:'date'},sign:{l:'Délégant (représentant légal)',d:''},signciv:{l:'Civilité du délégant',t:'seg',c:['M.','Mme'],d:'M.'},signne:{l:'Date de naissance du délégant',t:'date',h:'Retenue sur cet appareil pour la prochaine fois.'}}},
-  patronale:{n:'Attestation patronale',b:'Salarié, contrat, poste, date d’embauche',f:'Attestation-Patronale',e:[
-    ['Salarié',['civ',...id]],['Emploi',['contrat','poste','depuis','val']],['Signature',[...sig,'lieu','date']]],
-    q:{contrat:{l:'Contrat',t:'seg',c:['CDI','CDD','alternance','intérim'],d:'CDI'},poste:{l:'Poste',d:'technicien'},depuis:{l:'Employé depuis le',t:'date'},val:{l:'Attestation valable jusqu’au',t:'date'}}},
+  patronale:{n:'Attestation patronale',b:'Salarié, contrat, poste, fin de validité',f:'Attestation-Patronale',e:[
+    ['Salarié',['civ',...id]],['Emploi',['contrat','poste','val']],['Signature',[...sig,'lieu','date']]],
+    q:{contrat:{l:'Contrat',t:'seg',c:['CDI','CDD','alternance','intérim'],d:'CDI'},poste:{l:'Poste',d:'technicien'},val:{l:'Attestation valable jusqu’au',t:'date'}}},
   aipr:{n:'AIPR',b:'Photo, profil, attestation de compétence (QCM)',f:'AIPR',e:[
     ['Bénéficiaire',[...id,'emp','photo']],['Compétence',['profil','centre','ticket','vatt']],['Validité et signature',['val',...sig,'lieu','date']]],
     q:{emp:{l:'Entité employeur',t:'select',c:ENT,d:'ECORES'},profil:{l:'Domaine de compétence',t:'seg',c:['Concepteur','Encadrant','Opérateur']},centre:{l:'Centre d’examen'},ticket:{l:'N° de ticket'},vatt:{l:'Fin de validité de l’attestation de compétence',t:'date'},
