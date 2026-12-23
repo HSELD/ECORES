@@ -1,0 +1,650 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Accueil sécurité ECORES</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Lecteur de présentation : scène 16:9 aux couleurs ECORES, sous-titres dessous, commandes en bas. Aspect sombre unique, comme un écran de projection. */
+:root {
+  --ink: #0F1C2B;
+  --ink-2: #162638;
+  --ink-3: #243850;
+  --lime: #B0CD36;
+  --lime-ink: #0F1C2B;
+  --text: #F1F4F7;
+  --muted: #A3B2C2;
+  --scrim: rgba(15, 28, 43, 0.62);
+  --warn: #FF9A4D;
+  --font: "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --radius: 14px;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--ink); color: var(--text); font-family: var(--font); font-size: 16px; line-height: 1.55; }
+.wrap {
+  max-width: 1080px; margin: 0 auto;
+  padding-block: 24px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 22px;
+}
+/* Même présentation que la page vidéo : lecteur, durée, deux étapes, lien HSE_Ecores ; réglages repliés en bas. */
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--lime); }
+h1 { margin: 4px 0 6px; font-size: clamp(24px, 3.4vw, 36px); font-weight: 700; letter-spacing: -.015em; line-height: 1.15; text-wrap: balance; }
+.lead { margin: 0; color: var(--muted); max-width: 60ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; color: var(--muted); }
+.meta b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.step { background: var(--ink-2); border: 1px solid var(--ink-3); border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.step.ready { border-color: var(--lime); }
+.step-num { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--lime); color: var(--lime-ink); font-weight: 700; }
+.step-num.locked { background: var(--ink-3); color: var(--muted); }
+.step-num svg { width: 16px; height: 16px; }
+.step h2 { margin: 0; font-size: 19px; font-weight: 600; text-wrap: balance; }
+.step p { margin: 0; color: var(--muted); font-size: 15px; }
+.box { display: flex; flex-direction: column; gap: 10px; }
+.watch { height: 8px; border-radius: 4px; background: var(--ink-3); overflow: hidden; }
+.watch span { display: block; height: 100%; width: 0; background: var(--lime); border-radius: 4px; transition: width .4s ease; }
+.watch-label { font-size: 14px; color: var(--muted); }
+.watch-label b { color: var(--text); font-variant-numeric: tabular-nums; }
+footer { font-size: 13px; color: var(--muted); }
+footer a { color: var(--text); }
+@media (max-width: 680px) { .steps { grid-template-columns: minmax(0, 1fr); } }
+
+.player { display: flex; flex-direction: column; gap: 14px; }
+.stage {
+  position: relative; width: 100%; max-width: 100%; aspect-ratio: 16 / 9;
+  border-radius: var(--radius); overflow: hidden; background: var(--ink-2);
+  box-shadow: 0 0 0 1px var(--ink-3);
+}
+/* la scène se réduit sur les écrans peu hauts pour garder les commandes visibles */
+.player > .stage { width: min(100%, calc((100vh - 340px) * 16 / 9)); min-width: min(100%, 300px); margin-inline: auto; }
+.stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .45s ease; }
+.stage img.off { opacity: 0; }
+.overlay {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; background: var(--scrim); text-align: center; padding: 16px;
+}
+.big-play {
+  width: clamp(64px, 9vw, 92px); height: clamp(64px, 9vw, 92px); border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--lime); color: var(--lime-ink); display: grid; place-items: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .35); transition: transform .15s ease;
+}
+.big-play:hover { transform: scale(1.05); }
+.big-play svg { width: 42%; height: 42%; margin-left: 6%; }
+.overlay-title { font-size: clamp(16px, 2.2vw, 22px); font-weight: 600; text-wrap: balance; }
+.overlay-note { color: var(--text); opacity: .85; font-size: clamp(12px, 1.5vw, 14px); max-width: 40em; text-wrap: balance; }
+
+.caption {
+  min-height: 3.1em; max-width: 58em; margin-inline: auto; text-align: center; text-wrap: balance;
+  font-size: clamp(16px, 2vw, 22px); line-height: 1.45; font-weight: 500; color: var(--text);
+}
+.caption.hidden-text { visibility: hidden; }
+.actions { display: flex; justify-content: center; }
+a.btn { text-decoration: none; }
+
+.progress { display: grid; grid-template-columns: repeat(25, minmax(0, 1fr)); gap: 3px; }
+.seg { appearance: none; border: 0; padding: 7px 0; background: transparent; cursor: pointer; }
+.seg span { display: block; height: 5px; border-radius: 3px; background: var(--ink-3); transition: background .2s ease; }
+.seg.done span { background: var(--lime); opacity: .45; }
+.seg.current span { background: var(--lime); }
+.seg:hover span { background: var(--muted); }
+.seg.locked { cursor: not-allowed; }
+.seg.locked span, .seg.locked:hover span { background: var(--ink-3); opacity: .45; }
+.notice { margin: 0; font-size: 14px; font-weight: 500; color: var(--warn); }
+.sub { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.seg:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; border-radius: 3px; }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; min-width: 40px; padding: 0 12px;
+  border-radius: 10px; border: 1px solid var(--ink-3); background: var(--ink-2); color: var(--text);
+  font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+}
+.btn:hover { border-color: var(--muted); }
+.btn:focus-visible, select:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+.btn.primary { background: var(--lime); border-color: var(--lime); color: var(--lime-ink); font-weight: 600; }
+.btn[aria-pressed="false"] { color: var(--muted); }
+.chapter { flex: 1 1 220px; min-width: 0; font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chapter b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.field { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+select {
+  height: 40px; max-width: 260px; border-radius: 10px; border: 1px solid var(--ink-3); background: var(--ink-2); color: var(--text);
+  font: inherit; font-size: 14px; padding: 0 10px;
+}
+.hint { font-size: 13px; color: var(--muted); }
+.hint strong { color: var(--text); font-weight: 600; }
+
+.player:fullscreen { background: var(--ink); justify-content: center; padding: 16px max(16px, env(safe-area-inset-left, 0px)); }
+.player:fullscreen .stage { width: min(100%, calc((100vh - 190px) * 16 / 9)); margin-inline: auto; }
+.player:fullscreen .controls, .player:fullscreen .progress { transition: opacity .3s ease; }
+.player.idle:fullscreen .controls, .player.idle:fullscreen .progress { opacity: 0; }
+.player.idle:fullscreen { cursor: none; }
+
+/* mode enregistrement : plein écran épuré (diapo + sous-titres), compte à rebours */
+.rec-count {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; background: var(--scrim); text-align: center; padding: 24px;
+}
+.rec-count .num { font-size: clamp(56px, 10vw, 120px); font-weight: 700; color: var(--lime); line-height: 1; font-variant-numeric: tabular-nums; }
+.rec-count .msg { font-size: clamp(16px, 2.2vw, 24px); font-weight: 600; max-width: 30em; text-wrap: balance; }
+.rec-count .sub { font-size: clamp(13px, 1.5vw, 16px); opacity: .85; max-width: 36em; text-wrap: balance; }
+.player.rec .progress, .player.rec .controls, .player.rec .hint, .player.rec .actions, .player.rec .recbox { display: none; }
+.player.rec { cursor: none; justify-content: center; background: var(--ink); }
+.player.rec .stage { width: min(100%, calc((100vh - 150px) * 16 / 9)); margin-inline: auto; }
+.btn.quiz { align-self: flex-start; height: 44px; padding: 0 18px; font-size: 15px; }
+.settings { border: 1px solid var(--ink-3); border-radius: 12px; background: var(--ink-2); padding: 12px 16px; }
+.settings summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+.settings-body { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.settings h3 { margin: 6px 0 0; font-size: 15px; font-weight: 600; }
+.settings ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--muted); }
+.settings ol strong { color: var(--text); }
+.settings .btn.primary { align-self: flex-start; }
+
+@media (max-width: 640px) {
+  .field-label { display: none; }
+  select { max-width: 46vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage img, .big-play, .seg span, .watch span { transition: none; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Groupe ECORES · Accueil sécurité</div>
+    <h1>Bienvenue chez ECORES&nbsp;: votre accueil sécurité en vidéo</h1>
+    <p class="lead">Regardez la vidéo en entier, avec le son. Le questionnaire s’affiche à la fin.</p>
+  </header>
+
+  <section class="player" id="player" aria-label="Lecteur de la vidéo">
+    <div class="stage" id="stage">
+      <img id="imgA" src="slides/s01.jpg?v=8" alt="Diapositive 1 : Bienvenue au sein du Groupe ECORES">
+      <img id="imgB" class="off" alt="">
+      <div class="overlay" id="overlay">
+        <button class="big-play" id="startBtn" type="button" aria-label="Lancer la vidéo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15a1 1 0 0 0 1.52.85l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5Z"/></svg>
+        </button>
+        <div class="overlay-title" id="overlayTitle">Lancer la vidéo</div>
+        <div class="overlay-note" id="overlayNote">Activez le son : la voix est générée par votre appareil.</div>
+        <a class="btn primary" id="endLink" href="#" target="_blank" rel="noopener" hidden>Remplir le questionnaire</a>
+      </div>
+      <div class="rec-count" id="recCount" hidden>
+        <div class="num" id="recNum">6</div>
+        <div class="msg">Lancez maintenant l’enregistrement de l’écran avec le son</div>
+        <div class="sub">Sous Windows : <strong>Win + Alt + R</strong>. La présentation démarre automatiquement à la fin du compte à rebours.</div>
+        <div class="sub" id="recWarn" hidden>Attention : aucune voix n’est sélectionnée, la vidéo n’aura pas de son.</div>
+      </div>
+    </div>
+
+    <p class="caption" id="caption" aria-live="polite"></p>
+    <div class="actions" id="actions" hidden>
+      <a class="btn primary" id="actionLink" href="#" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+        <span id="actionText">Ouvrir le lien</span>
+      </a>
+    </div>
+
+    <div class="progress" id="progress" role="group" aria-label="Diapositives"></div>
+
+    <div class="controls">
+      <button class="btn" id="prevBtn" type="button" aria-label="Diapositive précédente">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 5h2v14H6zM20 5.9v12.2a1 1 0 0 1-1.55.83L9.6 12.83a1 1 0 0 1 0-1.66l8.85-6.1A1 1 0 0 1 20 5.9Z"/></svg>
+      </button>
+      <button class="btn primary" id="playBtn" type="button" aria-label="Lecture">
+        <svg viewBox="0 0 24 24" aria-hidden="true" id="playIcon"><path fill="currentColor" d="M7 4.5v15a1 1 0 0 0 1.52.85l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5Z"/></svg>
+        <span id="playLabel">Lecture</span>
+      </button>
+      <button class="btn" id="nextBtn" type="button" aria-label="Diapositive suivante">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 5h2v14h-2zM4 5.9v12.2a1 1 0 0 0 1.55.83l8.85-6.1a1 1 0 0 0 0-1.66L5.55 5.07A1 1 0 0 0 4 5.9Z"/></svg>
+      </button>
+      <div class="chapter" id="chapter"><b>1 / 25</b> · Bienvenue</div>
+      <button class="btn" id="fsBtn" type="button" aria-label="Plein écran" title="Plein écran (F)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
+    </div>
+    <p class="notice" id="lockNotice" role="status" hidden>Regardez la vidéo dans l’ordre&nbsp;: vous pouvez revenir en arrière, mais pas avancer.</p>
+  </section>
+
+  <div class="meta"><span>Durée <b>environ 12&nbsp;min</b></span><span>27 diapositives commentées</span><span>Sous-titres intégrés</span></div>
+
+  <section class="steps" aria-label="Les deux étapes">
+    <div class="step">
+      <div class="step-num" aria-hidden="true">1</div>
+      <h2>Regardez la vidéo</h2>
+      <p>Le Groupe ECORES, notre démarche HSE, les 10 règles d’or et les bons réflexes avant chaque intervention. Vous pouvez revenir en arrière, mais pas avancer.</p>
+    </div>
+    <div class="step" id="step2">
+      <div class="step-num locked" id="step2num" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 1 1 6 0v3H9Z"/></svg>
+      </div>
+      <h2>Remplissez le questionnaire</h2>
+      <div class="box" id="locked">
+        <p>Le questionnaire s’affichera ici dès que la vidéo aura été regardée en entier.</p>
+        <div class="watch" id="watchBar" role="progressbar" aria-label="Part de la vidéo regardée" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="watchFill"></span></div>
+        <div class="watch-label"><b id="watchPct">0&nbsp;%</b> de la vidéo regardée</div>
+      </div>
+      <div class="box" id="unlocked" hidden>
+        <p>Merci d’avoir regardé la vidéo en entier. Vous pouvez maintenant remplir le questionnaire&nbsp;: prenez le temps de bien lire chaque question.</p>
+        <a class="btn primary quiz" id="quizBtn" target="_blank" rel="noopener">
+          Remplir le questionnaire
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <footer>Tous les documents HSE sont dans l’application <a href="https://sites.google.com/view/hseecores/accueil" target="_blank" rel="noopener">HSE_Ecores</a>.</footer>
+
+  <details class="settings" id="recBox">
+    <summary>Réglages de la voix et enregistrement vidéo</summary>
+    <div class="settings-body">
+      <div class="settings-row">
+        <label class="field" for="voiceSel"><span class="field-label">Voix</span>
+          <select id="voiceSel"><option value="none">Recherche des voix…</option></select>
+        </label>
+        <label class="field" for="rateSel"><span class="field-label">Vitesse</span>
+          <select id="rateSel">
+            <option value="0.85">0,85×</option>
+            <option value="1" selected>1×</option>
+            <option value="1.15">1,15×</option>
+            <option value="1.3">1,3×</option>
+          </select>
+        </label>
+        <button class="btn" id="ccBtn" type="button" aria-pressed="true" title="Sous-titres (C)">Sous-titres</button>
+      </div>
+      <p class="hint" id="hint">La voix est générée par votre appareil. Les voix <strong>«&nbsp;Natural&nbsp;»</strong> de Microsoft Edge et <strong>«&nbsp;Google français&nbsp;»</strong> de Chrome donnent le rendu le plus naturel.</p>
+      <h3>Créer une vidéo MP4 avec la voix</h3>
+      <ol>
+        <li>Ouvrez cette page dans <strong>Microsoft Edge</strong> et choisissez une voix <strong>«&nbsp;Natural&nbsp;»</strong> (par exemple Denise ou Henri).</li>
+        <li>Cliquez sur <strong>Démarrer l’enregistrement</strong>&nbsp;: la page passe en plein écran et affiche un compte à rebours.</li>
+        <li>Pendant le compte à rebours, appuyez sur <strong>Win + Alt + R</strong> pour lancer l’enregistrement de l’écran avec le son.</li>
+        <li>À la fin, appuyez de nouveau sur <strong>Win + Alt + R</strong>, puis sur <strong>Échap</strong>. La vidéo se trouve dans <strong>Vidéos &gt; Captures</strong>.</li>
+      </ol>
+      <button class="btn primary" id="recBtn" type="button">Démarrer l’enregistrement</button>
+    </div>
+  </details>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var NARR = ["Bonjour, et bienvenue au sein du Groupe ECORES ! Nous sommes ravis de vous compter parmi nous. Avant votre première intervention, nous allons prendre un moment pour vous présenter l'entreprise, notre démarche Hygiène, Sécurité, Environnement, et surtout les règles qui nous permettent de travailler en sécurité, tous ensemble.", "Cet accueil se déroule en quatre temps. D'abord, le Groupe ECORES : notre histoire, nos métiers et nos domaines d'intervention. Ensuite, la démarche HSE, avec notre politique et les outils de notre système HSE. Puis les règles de sécurité : les dix règles d'or et les interdits. Enfin, ce qui vous servira au quotidien : l'application HSE_Ecores et les bons réflexes. Et pour terminer, vous remplirez le questionnaire de l'accueil sécurité.", "ECORES a été créée en 2006. Depuis, la société s'est transformée peu à peu pour répondre au mieux aux demandes de nos clients. Notre métier, c'est le contrôle, le diagnostic et la recherche de défauts sur tous les types de réseaux. Les réseaux humides : l'eau potable, les eaux usées, les eaux pluviales ou encore le chauffage. Et les réseaux secs, comme l'électricité et les télécoms. Nous intervenons de l'habitation individuelle jusqu'aux plus gros sites industriels de la région.", "Quelques dates clés. 2006 : création de la société. Dès 2008, nous obtenons la certification MASE. En 2019 vient la certification géoréférencement. En 2022, nous ouvrons nos bureaux de Gardanne. En 2023, le Groupe ECORES voit le jour avec quatre sociétés : Ecores_Fuite, Ecores_Réseau, Ecores_Contrôle et Ecores_Plomberie. Et en 2024, Ecores_Drone vient compléter le groupe.", "Voici comment le groupe est organisé. ECORES Groupe regroupe les fonctions communes : la planification, la comptabilité et le service HSE. Autour, cinq sociétés spécialisées. Ecores_Fuite, pour la recherche de fuites : acoustique, corrélation, gaz traceur. Ecores_Réseau, pour la géolocalisation des réseaux. Ecores_Contrôle, pour l'inspection vidéo et les contrôles infrarouge et par ultrasons. Ecores_Plomberie, pour la réparation et l'installation. Et Ecores_Drone, pour l'acquisition de points et la prise de photos.", "Nous intervenons dans des lieux très variés : maisons individuelles, appartements, immeubles, groupes d'immeubles et quartiers résidentiels, mais aussi dans l'industrie et sur des sites industriels. Retenez bien ce message : une même intervention peut présenter des risques bien différents selon l'endroit où elle a lieu. On ne travaille pas de la même façon chez un particulier et sur un site industriel.", "Voici nos principales techniques. Pour la recherche de fuites : la détection et la corrélation acoustiques, le gaz traceur, les colorants, et la recherche de fuites de COV ou sur piscine. Pour l'inspection et le contrôle : l'inspection vidéo, la thermographie infrarouge et l'analyse par ultrasons. Pour le repérage des réseaux : la détection électromagnétique, le géoradar et le géoréférencement. Et enfin la plomberie : réparation et installation. Quelle que soit la technique, la sécurité reste la priorité.", "Passons à la démarche HSE : Hygiène, Sécurité, Environnement. Notre objectif est simple : zéro accident. Et ensemble, on peut y arriver. Cette démarche s'appuie sur le référentiel MASE, le Manuel d'Amélioration Sécurité des Entreprises, dont nous avons obtenu la certification dès 2008.", "Le service HSE travaille sur trois axes. La santé : préserver la santé de chacun, sans aucune atteinte à la personne. La sécurité : aucun accident au cours de nos activités. Et l'environnement : aucun impact de nos activités sur l'environnement.", "Pour y parvenir, nous nous appuyons sur le système HSE ECORES, composé de sept outils. La politique HSE donne des principes. Les procédures et modes opératoires fixent des règles. Le PASE définit une organisation. Le DUERP et les RCD permettent des évaluations. Les rapports mensuels assurent la communication. Les rapports d'anomalies reposent sur votre implication. Et les audits et causeries ouvrent le dialogue. Voyons-les un par un.", "Premier outil : la politique HSE. Elle repose sur deux engagements forts. D'abord, ECORES ne veut aucun accident, aucune atteinte à la personne et aucun impact sur l'environnement au cours de ses activités. Ensuite, c'est la tolérance zéro : aucun propos raciste, discriminatoire ou offensant, et aucun agissement de harcèlement moral ou sexuel.", "Concrètement, la sécurité, c'est cinq engagements pour chacun d'entre nous. Prendre en compte sa sécurité et celle des autres. Respecter et faire respecter les règles de sécurité. Informer de tout dysfonctionnement et de toute situation dangereuse. Suspendre les travaux en cas de danger grave ou imminent : c'est votre droit de retrait. Et participer activement à l'amélioration continue du système HSE.", "Deuxième outil : les procédures et les modes opératoires. Les procédures sont les règles écrites qui définissent les conditions et les moyens d'intervention : c'est le cadre. Les modes opératoires, ou MOp, apportent à chacun les connaissances nécessaires pour accomplir une tâche : c'est le savoir-faire. N'hésitez pas à les consulter, ils sont là pour vous aider.", "Troisième outil : le PASE, pour Plan d'Amélioration Sécurité des Entreprises. Il décrit notre organisation et notre système de management de la sécurité. Et il répond au cahier des charges du MASE, le Manuel d'Amélioration Sécurité des Entreprises.", "Quatrième outil : le DUERP et les RCD. Le DUERP, c'est le Document Unique d'Évaluation des Risques Professionnels. Il est issu de l'évaluation des risques auxquels nous sommes exposés au cours de nos interventions. Les RCD sont les Réunions du Comité de Direction : une fois par an, elles permettent l'auto-évaluation de notre système de management HSE.", "Cinquième outil : les rapports mensuels. Chaque mois, le service HSE édite un rapport à destination de l'ensemble du personnel. Il récapitule les actions passées et les actions à prévoir pour chacun. Prenez le temps de les lire : ils vous concernent directement.", "Sixième outil, et celui-là dépend de vous : les rapports d'anomalies. Ils sont primordiaux pour faire remonter les informations du terrain jusqu'au service HSE. Et le terrain, c'est vous ! Dès que vous constatez un dysfonctionnement, une situation dangereuse ou à risque, vous alertez et vous faites un rapport d'anomalie.", "Septième et dernier outil : les audits et les causeries. Les audits permettent de contrôler les éléments et les moyens de sécurité, et d'échanger sur les améliorations possibles. Les causeries sécurité vous apportent des connaissances sur un thème précis et ouvrent, elles aussi, le dialogue. Dans les deux cas, votre avis compte.", "Maintenant que vous connaissez les outils du système HSE, voyons où les retrouver. C'est simple : tout se trouve dans l'application HSE_Ecores. Vous y retrouverez les rapports mensuels, les audits et les causeries, les rapports d'anomalies, ainsi que tous les documents HSE, comme la politique, les procédures ou les modes opératoires. Nous verrons cette application ensemble à la fin de cet accueil.", "Nous arrivons au cœur de cet accueil : les dix règles d'or de la sécurité. Le respect des règles et consignes, la « 2 minutes attitude », les EPI, les situations à risques, l'autorisation de travail, les gestes et postures, le travail isolé, la circulation, les espaces confinés et le travail en hauteur. Voyons-les en détail.", "Règle numéro 1 : je respecte et je fais respecter les règles et les consignes de sécurité. Règle numéro 2, la « 2 minutes attitude » : je réfléchis avant d'agir, en prenant deux minutes pour analyser la situation. Règle numéro 3 : je porte mes EPI, mes équipements de protection individuelle, et je connais leurs limites d'utilisation. Règle numéro 4 : face à un danger grave et imminent, je stoppe le travail ; en cas de situation à risque, j'alerte et je fais un rapport d'anomalie. Règle numéro 5 : j'interviens seulement dans la zone et pour le travail définis par l'autorisation de travail.", "Règle numéro 6, les gestes et postures : je protège mon corps lorsque je porte, et je prépare mes muscles avant l'effort. Règle numéro 7, le travail isolé : seul et sans moyen de communiquer, je signale ma situation. Règle numéro 8, la circulation : je respecte le code de la route et j'entretiens mon véhicule. Règle numéro 9, les espaces confinés : dans les vide-sanitaires, je respecte les consignes. Et règle numéro 10, le travail en hauteur : j'ai les EPI, contrôlés, et je suis formé.", "Rappel important : pour votre sécurité, il est interdit de consommer, ou d'être sous l'emprise, de substances psychoactives ou d'alcool. Il est interdit de consommer, ou d'être sous les effets, de médicaments de niveau 3 : ce pictogramme rouge signifie « Attention, danger : ne pas conduire ». Il est interdit d'utiliser son téléphone au volant et dans certaines zones de travail. Et il est interdit de fumer dans les lieux à usage collectif, ainsi que dans certaines zones de travail.", "Comme annoncé, voici l'application HSE_Ecores. Rapports mensuels, audits et causeries, rapports d'anomalies, documents HSE : tout y est accessible, directement depuis votre téléphone. Scannez dès maintenant le QR code affiché à l'écran pour l'ouvrir. Et gardez-la à portée de main : épinglez-la sur l'écran d'accueil de votre téléphone.", "Avant de conclure, retenez ces quatre réflexes, avant chaque intervention. Un : je réfléchis à mon intervention. Deux : j'observe mon environnement. Trois : je protège ma zone de travail. Quatre : je me protège. Par exemple, une recherche de fuite peut se faire sur un réseau d'eau dans un appartement, mais aussi sur un réseau de gaz dans un site industriel. Les risques ne sont pas les mêmes : je réfléchis, je m'adapte. Et surtout, je réfléchis avant d'agir !", "Merci de votre attention, et encore bienvenue chez ECORES ! Pour toute question sur la sécurité, vous pouvez contacter Fabrice Diaz, ou écrire à hse@ecores.fr. Et n'oubliez jamais : tous ensemble, pour notre sécurité !", "Dernière étape : merci de bien vouloir remplir le questionnaire de l'accueil sécurité. Scannez le QR code affiché à l'écran avec votre téléphone pour y répondre. Prenez le temps de bien lire chaque question. Merci, et à très bientôt sur le terrain !"];
+  var TITLES = ["Bienvenue", "Au programme", "À propos de nous", "Notre histoire", "La structure du groupe",
+    "Nos domaines d’intervention", "Nos interventions", "Objectif zéro accident", "Les axes de travail du service HSE",
+    "Le système HSE ECORES", "La politique HSE : nos engagements", "La politique HSE : la sécurité, c’est…",
+    "Les procédures et les modes opératoires", "Le PASE", "Le DUERP et les RCD", "Les rapports mensuels",
+    "Les rapports d’anomalies", "Les audits et les causeries", "Le support", "Les 10 règles d’or", "Les 10 règles d’or · 01 à 05",
+    "Les 10 règles d’or · 06 à 10", "Rappel : il est interdit…", "L’application HSE_Ecores", "N’oubliez pas", "Merci",
+    "Votre questionnaire"];
+  var N = TITLES.length;
+  var QUESTIONNAIRE = "https://spotty-bank-b1c.notion.site/e352b05065a183f2b4c781c370570c2f?pvs=105";
+  var LINKS = {};
+  LINKS[TITLES.indexOf("L’application HSE_Ecores")] = { href: "https://sites.google.com/view/hseecores/accueil", label: "Ouvrir l’application HSE_Ecores" };
+  LINKS[TITLES.indexOf("Votre questionnaire")] = { href: QUESTIONNAIRE, label: "Remplir le questionnaire" };
+
+  // ---------- texte : typographie française, découpage en phrases, version prononcée
+  function fr(s) {
+    return s.replace(/'/g, "’").replace(/ ([:;!?»])/g, " $1").replace(/« /g, "« ")
+      .replace(/\b(numéro|niveau) (\d+)/g, "$1 $2");
+  }
+  function sentences(t) {
+    var out = [], cur = "";
+    for (var i = 0; i < t.length; i++) {
+      cur += t[i];
+      if (".!?…".indexOf(t[i]) >= 0 && (i + 1 === t.length || t[i + 1] === " ")) {
+        out.push(cur.trim()); cur = ""; i++;
+      }
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  }
+  function splitLong(s, max) {
+    if (s.length <= max) return [s];
+    var parts = s.split(/(?:,|;| :) /), out = [], cur = "", seps = s.match(/(?:,|;| :) /g) || [];
+    for (var i = 0; i < parts.length; i++) {
+      var piece = parts[i] + (i < seps.length ? seps[i].trimEnd() : "");
+      var cand = cur ? cur + " " + piece : piece;
+      if (cur && cand.length > max) { out.push(cur); cur = piece; } else { cur = cand; }
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+  var SEGS = NARR.map(function (t) {
+    var res = [];
+    sentences(fr(t)).forEach(function (s) { res = res.concat(splitLong(s, 170)); });
+    return res;
+  });
+  function spoken(t) {
+    // ECORES se prononce « écoresse »
+    return t.replace(/HSE_Ecores/g, "H S E Écoresse")
+      .replace(/Ecores_([A-Za-zÀ-ÿ]+)/g, "Écoresse $1")
+      .replace(/hse@ecores\.fr/g, "h s e arobase écoresse point f r")
+      .replace(/\bECORES\b|\bEcores\b/g, "Écoresse")
+      .replace(/\bHSE\b/g, "H S E").replace(/\bEPI\b/g, "E P I").replace(/\bCOV\b/g, "C O V")
+      .replace(/\bMOp\b/g, "M O P").replace(/\bRCD\b/g, "R C D").replace(/\bDUERP\b/g, "D U E R P")
+      .replace(/\bPASE\b/g, "Pase").replace(/\bMASE\b/g, "Mase").replace(/\bQR code\b/g, "Q R code")
+      .replace(/[«»]/g, "").replace(/ /g, " ");
+  }
+
+  // ---------- éléments
+  var $ = function (id) { return document.getElementById(id); };
+  var imgs = [$("imgA"), $("imgB")], front = 0;
+  var caption = $("caption"), chapter = $("chapter"), progress = $("progress");
+  var overlay = $("overlay"), startBtn = $("startBtn"), overlayTitle = $("overlayTitle"), overlayNote = $("overlayNote");
+  var playBtn = $("playBtn"), playLabel = $("playLabel"), playIcon = $("playIcon");
+  var voiceSel = $("voiceSel"), rateSel = $("rateSel"), ccBtn = $("ccBtn"), fsBtn = $("fsBtn"), player = $("player");
+  var actions = $("actions"), actionLink = $("actionLink"), actionText = $("actionText"), endLink = $("endLink");
+  var step2 = $("step2"), step2num = $("step2num"), lockedBox = $("locked"), unlockedBox = $("unlocked");
+  var quizBtn = $("quizBtn"), watchFill = $("watchFill"), watchBar = $("watchBar"), watchPct = $("watchPct");
+  progress.style.gridTemplateColumns = "repeat(" + N + ", minmax(0, 1fr))";
+  endLink.href = QUESTIONNAIRE;
+  var PLAY_PATH = "M7 4.5v15a1 1 0 0 0 1.52.85l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5Z";
+  var PAUSE_PATH = "M7 4h3.5v16H7zM13.5 4H17v16h-3.5z";
+
+  var st = { idx: 0, seg: 0, playing: false, token: 0, voice: null, rate: 1, cc: true, ended: false };
+
+  // progression : on ne peut avancer qu'en regardant ; le questionnaire se débloque une fois tout regardé
+  var PKEY = "ecores-accueil-progression-" + N;
+  var maxDone = -1, completed = false, lockTimer = null;
+  try {
+    var pr = JSON.parse(localStorage.getItem(PKEY) || "null");
+    if (pr) { maxDone = Math.max(-1, Math.min(N - 1, pr.maxDone | 0)); completed = !!pr.completed; }
+  } catch (e) {}
+  function saveProgress() { try { localStorage.setItem(PKEY, JSON.stringify({ maxDone: maxDone, completed: completed })); } catch (e) {} }
+  function reachable(i) { return completed || i <= maxDone + 1; }
+  function markDone(i) {
+    if (i > maxDone) maxDone = i;
+    if (maxDone >= N - 2) completed = true;
+    saveProgress();
+    renderQuiz(false);
+  }
+  function renderQuiz(scroll) {
+    var p = completed ? 100 : Math.max(0, Math.min(99, Math.floor(((maxDone + 1) / N) * 100)));
+    watchFill.style.width = p + "%";
+    watchBar.setAttribute("aria-valuenow", String(p));
+    watchPct.textContent = p + "\u00A0%";
+    if (!completed) return;
+    quizBtn.href = QUESTIONNAIRE;
+    lockedBox.hidden = true; unlockedBox.hidden = false;
+    step2.classList.add("ready");
+    step2num.classList.remove("locked"); step2num.textContent = "2";
+    if (scroll && !document.fullscreenElement) {
+      var smooth = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      try { step2.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "center" }); } catch (e) {}
+      try { quizBtn.focus({ preventScroll: true }); } catch (e) {}
+    }
+  }
+  function showLockNotice() {
+    var n = document.getElementById("lockNotice");
+    n.hidden = false; clearTimeout(lockTimer);
+    lockTimer = setTimeout(function () { n.hidden = true; }, 4000);
+  }
+  var synth = ("speechSynthesis" in window) ? window.speechSynthesis : null;
+  var keep = [], voices = [], wakeLock = null, HINT = $("hint").innerHTML;
+
+  function store(k, v) { try { localStorage.setItem("ecores-player-" + k, v); } catch (e) {} }
+  function load(k) { try { return localStorage.getItem("ecores-player-" + k); } catch (e) { return null; } }
+
+  // ---------- barre de progression
+  for (var i = 0; i < N; i++) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "seg"; b.title = (i + 1) + ". " + TITLES[i];
+    b.setAttribute("aria-label", "Diapositive " + (i + 1) + " : " + TITLES[i]);
+    b.appendChild(document.createElement("span"));
+    b.addEventListener("click", (function (k) { return function () { goTo(k); }; })(i));
+    progress.appendChild(b);
+  }
+  var segEls = progress.children;
+
+  var IMG_VERSION = "?v=9";  // change à chaque mise à jour des images pour éviter l'ancienne version en cache
+  function src(i) { return "slides/s" + (i < 9 ? "0" : "") + (i + 1) + ".jpg" + IMG_VERSION; }
+  function preload(i) { if (i < N) { var im = new Image(); im.src = src(i); } }
+
+  function show(i) {
+    var cur = imgs[front], nxt = imgs[1 - front], target = src(i);
+    if (cur.getAttribute("src") !== target) {
+      var swapped = false;
+      var swap = function () {
+        if (swapped) return; swapped = true; nxt.onload = null;
+        nxt.classList.remove("off"); cur.classList.add("off"); front = 1 - front;
+      };
+      nxt.onload = swap;
+      nxt.alt = "Diapositive " + (i + 1) + " : " + TITLES[i];
+      nxt.src = target;
+      if (nxt.complete && nxt.naturalWidth) swap();
+    }
+    for (var k = 0; k < N; k++) {
+      var lk = !reachable(k);
+      segEls[k].className = "seg" + (k < i ? " done" : "") + (k === i ? " current" : "") + (lk ? " locked" : "");
+      segEls[k].setAttribute("aria-disabled", lk ? "true" : "false");
+      if (k === i) segEls[k].setAttribute("aria-current", "step"); else segEls[k].removeAttribute("aria-current");
+    }
+    chapter.innerHTML = "<b>" + (i + 1) + " / " + N + "</b> · " + TITLES[i];
+    var l = LINKS[i];
+    if (l && (l.href !== QUESTIONNAIRE || completed)) { actionLink.href = l.href; actionText.textContent = l.label; actions.hidden = false; }
+    else { actions.hidden = true; }
+    preload(i + 1); preload(i + 2);
+  }
+  function setCaption(t) { caption.textContent = t; }
+
+  function setPlayingUI() {
+    playIcon.firstChild.setAttribute("d", st.playing ? PAUSE_PATH : PLAY_PATH);
+    playLabel.textContent = st.playing ? "Pause" : "Lecture";
+    playBtn.setAttribute("aria-label", st.playing ? "Pause" : "Lecture");
+  }
+
+  // ---------- voix
+  function scoreVoice(v) {
+    var n = v.name, s = 0;
+    if (/^fr[-_]FR/i.test(v.lang)) s += 20; else if (/^fr/i.test(v.lang)) s += 8;
+    if (/natural|neural/i.test(n)) s += 60;
+    if (/online/i.test(n)) s += 20;
+    if (/google/i.test(n)) s += 35;
+    if (/premium|enhanced|amélie|amelie|thomas|audrey|aurélie|denise|henri|eloise|vivienne|remy|rémi/i.test(n)) s += 15;
+    if (/hortense|julie|paul/i.test(n)) s += 2;
+    return s;
+  }
+  function fillVoices() {
+    if (!synth) return;
+    var list = synth.getVoices().filter(function (v) { return /^fr/i.test(v.lang); });
+    if (!list.length) return;
+    list.sort(function (a, b) { return scoreVoice(b) - scoreVoice(a); });
+    voices = list;
+    var saved = load("voice"), html = "";
+    list.forEach(function (v, k) { html += '<option value="' + k + '">' + v.name.replace(/[<&]/g, "") + " (" + v.lang + ")</option>"; });
+    html += '<option value="none">Sous-titres seuls (sans voix)</option>';
+    voiceSel.innerHTML = html;
+    var pick = 0;
+    if (saved === "none") pick = "none";
+    else if (saved) list.forEach(function (v, k) { if (v.name === saved) pick = k; });
+    voiceSel.value = String(pick);
+    st.voice = pick === "none" ? null : list[pick];
+    $("hint").innerHTML = HINT;
+  }
+  function noVoiceFallback() {
+    if (voices.length) return;
+    voiceSel.innerHTML = '<option value="none">Aucune voix française</option>';
+    st.voice = null;
+    $("hint").textContent = "Aucune voix française n’est disponible sur cet appareil : la présentation défile avec les sous-titres seuls. Essayez Chrome, Edge ou Safari pour avoir la voix.";
+  }
+  if (synth) {
+    fillVoices();
+    if (synth.addEventListener) synth.addEventListener("voiceschanged", fillVoices);
+    else synth.onvoiceschanged = fillVoices;
+  }
+  setTimeout(noVoiceFallback, 2500);
+
+  var savedRate = load("rate");
+  if (savedRate) { rateSel.value = savedRate; }
+  st.rate = parseFloat(rateSel.value) || 1;
+
+  // ---------- lecture
+  function stopSpeech() { if (synth) { try { synth.cancel(); } catch (e) {} } }
+
+  function step(tok) {
+    if (tok !== st.token || !st.playing) return;
+    var segs = SEGS[st.idx];
+    if (st.seg >= segs.length) {
+      markDone(st.idx);
+      if (st.idx >= N - 1) { finish(); return; }
+      setTimeout(function () {
+        if (tok !== st.token || !st.playing) return;
+        st.idx++; st.seg = 0; show(st.idx); setCaption("");
+        setTimeout(function () { step(tok); }, 650);
+      }, 700);
+      return;
+    }
+    var text = segs[st.seg];
+    setCaption(text);
+    if (st.voice && synth) speak(text, tok); else timed(text, tok);
+  }
+  function advance(tok) {
+    if (tok !== st.token || !st.playing) return;
+    st.seg++;
+    setTimeout(function () { step(tok); }, 160);
+  }
+  function speak(text, tok) {
+    var u = new SpeechSynthesisUtterance(spoken(text));
+    u.voice = st.voice; u.lang = st.voice.lang; u.rate = st.rate; u.pitch = 1;
+    var done = false, wd;
+    function fin() { if (done) return; done = true; clearTimeout(wd); advance(tok); }
+    u.onend = fin;
+    u.onerror = function (e) { if (e && (e.error === "interrupted" || e.error === "canceled")) return; fin(); };
+    wd = setTimeout(function () { if (!done && tok === st.token) { stopSpeech(); fin(); } }, (text.length / 10 / st.rate + 8) * 1000);
+    keep.push(u); if (keep.length > 6) keep.shift();
+    if (synth.paused) synth.resume();
+    synth.speak(u);
+  }
+  function timed(text, tok) {
+    setTimeout(function () { advance(tok); }, (text.length / 14 + 0.6) * 1000 / st.rate);
+  }
+
+  function requestWake() {
+    if (!("wakeLock" in navigator) || wakeLock) return;
+    navigator.wakeLock.request("screen").then(function (l) { wakeLock = l; l.addEventListener("release", function () { wakeLock = null; }); }).catch(function () {});
+  }
+  function releaseWake() { if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; } }
+
+  function play(fromIdx, fromSeg, immediate) {
+    st.token++; var tok = st.token;
+    stopSpeech();
+    st.idx = fromIdx; st.seg = fromSeg || 0; st.playing = true; st.ended = false;
+    overlay.hidden = true; show(st.idx); setPlayingUI(); requestWake();
+    if (immediate) step(tok); else setTimeout(function () { step(tok); }, 140);
+  }
+  function pause() {
+    st.token++; st.playing = false; stopSpeech(); setPlayingUI(); releaseWake();
+  }
+  function finish() {
+    st.playing = false; st.ended = true; st.token++; setPlayingUI(); releaseWake();
+    if (recMode) { setCaption(""); return; }  // la vidéo se termine sur la diapo du questionnaire
+    setCaption("Fin de la vidéo. Merci de votre attention.");
+    overlayTitle.textContent = "Revoir la vidéo";
+    overlayNote.textContent = "Dernière étape : merci de remplir le questionnaire de l’accueil sécurité.";
+    startBtn.setAttribute("aria-label", "Revoir la vidéo");
+    endLink.hidden = false;
+    overlay.hidden = false;
+    renderQuiz(true);
+  }
+  function goTo(i) {
+    i = Math.max(0, Math.min(N - 1, i));
+    if (!reachable(i)) { showLockNotice(); return; }
+    if (st.playing) { play(i, 0); return; }
+    st.token++; stopSpeech(); st.idx = i; st.seg = 0; st.ended = false;
+    overlay.hidden = true; show(i); setCaption("");
+  }
+
+  startBtn.addEventListener("click", function () { play(st.ended ? 0 : st.idx, 0, true); });
+  playBtn.addEventListener("click", function () {
+    if (st.playing) pause(); else play(st.ended ? 0 : st.idx, st.ended ? 0 : st.seg, true);
+  });
+  $("prevBtn").addEventListener("click", function () { goTo(st.idx - 1); });
+  $("nextBtn").addEventListener("click", function () { goTo(st.idx + 1); });
+  voiceSel.addEventListener("change", function () {
+    var v = voiceSel.value;
+    st.voice = v === "none" ? null : voices[parseInt(v, 10)] || null;
+    store("voice", st.voice ? st.voice.name : "none");
+    if (st.playing) play(st.idx, st.seg);
+  });
+  rateSel.addEventListener("change", function () {
+    st.rate = parseFloat(rateSel.value) || 1; store("rate", rateSel.value);
+    if (st.playing) play(st.idx, st.seg);
+  });
+  ccBtn.addEventListener("click", function () {
+    st.cc = !st.cc; ccBtn.setAttribute("aria-pressed", String(st.cc));
+    caption.classList.toggle("hidden-text", !st.cc);
+  });
+
+  // ---------- plein écran (commandes masquées après 2,5 s sans mouvement)
+  var idleTimer;
+  function wake() {
+    player.classList.remove("idle"); clearTimeout(idleTimer);
+    if (document.fullscreenElement === player) idleTimer = setTimeout(function () { player.classList.add("idle"); }, 2500);
+  }
+  fsBtn.addEventListener("click", function () {
+    try {
+      if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+      else if (player.requestFullscreen) player.requestFullscreen().catch(function () {});
+    } catch (e) {}
+  });
+  document.addEventListener("fullscreenchange", wake);
+
+  // ---------- mode enregistrement vidéo
+  var recMode = false, recTimer = null, recCount = $("recCount"), recNum = $("recNum");
+  function startRec() {
+    pause();
+    recMode = true; player.classList.add("rec");
+    overlay.hidden = true; endLink.hidden = true;
+    st.idx = 0; st.seg = 0; st.ended = false; show(0); setCaption("");
+    try { if (!document.fullscreenElement && player.requestFullscreen) player.requestFullscreen().catch(function () {}); } catch (e) {}
+    $("recWarn").hidden = !!st.voice;
+    var n = 6; recNum.textContent = n; recCount.hidden = false;
+    clearInterval(recTimer);
+    recTimer = setInterval(function () {
+      n--;
+      if (n > 0) { recNum.textContent = n; return; }
+      clearInterval(recTimer); recTimer = null; recCount.hidden = true;
+      setTimeout(function () { if (recMode) play(0, 0); }, 1200);
+    }, 1000);
+  }
+  function stopRec() {
+    recMode = false; clearInterval(recTimer); recTimer = null; recCount.hidden = true;
+    player.classList.remove("rec");
+    if (st.playing) pause();
+  }
+  $("recBtn").addEventListener("click", startRec);
+  document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && recMode) stopRec(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && recMode) stopRec(); });
+  player.addEventListener("mousemove", wake);
+  player.addEventListener("touchstart", wake, { passive: true });
+
+  document.addEventListener("keydown", function (e) {
+    var tag = (e.target && e.target.tagName) || "";
+    if (tag === "SELECT" || tag === "INPUT" || tag === "TEXTAREA") return;
+    if (e.key === " " || e.key === "k" || e.key === "K") {
+      if (tag === "BUTTON") return;
+      e.preventDefault(); playBtn.click();
+    } else if (e.key === "ArrowRight") { goTo(st.idx + 1); }
+    else if (e.key === "ArrowLeft") { goTo(st.idx - 1); }
+    else if (e.key === "f" || e.key === "F") { fsBtn.click(); }
+    else if (e.key === "c" || e.key === "C") { ccBtn.click(); }
+  });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && st.playing) requestWake(); });
+
+  if (!completed && maxDone >= 0) {
+    st.idx = Math.min(maxDone + 1, N - 1);
+    overlayTitle.textContent = "Reprendre la vidéo";
+    overlayNote.textContent = "Reprise à la diapositive " + (st.idx + 1) + " sur " + N + ". Activez le son : la voix est générée par votre appareil.";
+    startBtn.setAttribute("aria-label", "Reprendre la vidéo");
+  }
+  renderQuiz(false);
+  show(st.idx);
+  setCaption("");
+})();
+</script>
+
+</body></html>
