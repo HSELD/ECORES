@@ -68,6 +68,11 @@ const Moteur = (() => {
     }
     if (type === 'hauteur') { mets('DFORM', fr(v.dform)); mets('ORG', v.org); m.AUX = noms(v).length > 1 ? 'aux techniciens suivants' : 'au technicien suivant'; }
     if (type === 'patronale') { mets('CONTRAT', v.contrat); m.CONTRATP = 'en '; mets('POSTE', de(v.poste)); }
+    if (type === 'accueil') {
+      const mots = (v.sign || '').trim().split(/\s+/).filter(Boolean), maj = mots.filter(x => x.length > 1 && x === x.toUpperCase()), nom = maj.length && maj.length < mots.length ? maj : mots.slice(-1); // « Prénom NOM » ou « NOM Prénom »
+      mets('SNOM', nom.join(' ').toUpperCase()); mets('SPRENOM', mots.filter(x => !nom.includes(x)).join(' '));
+      mets('DACC', fr(v.dacc)); mets('DSAL', fr(v.dsal)); m.LESALARIE = mme ? 'La salariée' : 'Le salarié'; m.DUSALARIE = mme ? 'de la salariée' : 'du salarié';
+    }
     if (type === 'delegation') { mets('QUALITE', v.qualite ? de(v.qualite) : ''); mets('OBJET', (v.objet || '').trim().replace(/\.$/, '')); }
     return m;
   }
@@ -192,7 +197,7 @@ const Moteur = (() => {
       for (const c of cs) {
         const h = suite(c.bl), dt = c.va === 'center' ? Math.max(0, (c.b - c.t - h) / 2) : 0; pose(c.bl, c.x + M, c.t + dt, c.w - 2 * M);
         const texte = c.bl.map(b => b.texte).join(' '); // cases de signature
-        if (/Signature/.test(texte) && c.va === 'top') { const s = vus.findLast(q => /Signature/.test(q.texte)); const role = /titulaire/i.test(texte) ? 'titulaire' : 'employeur', droite = s.x + s.w + 6, reste = c.x + c.w - 5 - droite; // à droite du libellé s'il y a la place, sinon dessous
+        if (/Signature/.test(texte) && c.va === 'top') { const s = vus.findLast(q => /Signature/.test(q.texte)); const role = /titulaire|salarié/i.test(texte) ? 'titulaire' : 'employeur', droite = s.x + s.w + 6, reste = c.x + c.w - 5 - droite; // à droite du libellé s'il y a la place, sinon dessous
           zones.push(reste > 125 ? {role, p: np, x: droite, y: s.t - 2, w: reste, h: c.b - s.t} : {role, p: np, x: c.x + 6, y: s.bas + 1, w: c.w - 12, h: c.b - s.bas - 3}); }
       }
       y = T.at(-1);

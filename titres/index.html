@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>Documents HSE ECORES</title>
-<meta name="claude:search" content="Outil ECORES qui pose les questions nécessaires, crée le document en PDF et l’envoie à signer par mail : habilitation électrique, attestation de travail en hauteur, autorisation de conduite CACES, accès au rail, délégation de signature, attestation patronale, AIPR. Assistant pas à pas en noir, blanc et vert citron avec aperçu du PDF en direct, puis suivi des signatures reçues. Aussi appelé générateur d'attestations ou parapheur HSE.">
+<meta name="claude:search" content="Outil ECORES qui pose les questions nécessaires, crée le document en PDF et l’envoie à signer par mail : habilitation électrique, accueil sécurité, attestation de travail en hauteur, autorisation de conduite CACES, accès au rail, délégation de signature, attestation patronale, AIPR. Assistant pas à pas en noir, blanc et vert citron avec aperçu du PDF en direct, puis suivi des signatures reçues. Aussi appelé générateur d'attestations ou parapheur HSE.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap">
 <style>
@@ -125,6 +125,9 @@ const T = {
     q:{hab:{l:'Symboles d’habilitation',t:'hab'},ouv1:{l:'Ouvrages concernés, travaux non électriques',d:'Toute installation sous contrat Ecores'},ouv2:{l:'Ouvrages concernés, travaux électriques',d:'Toute installation sous contrat Ecores'},
       docsup:{l:'Documents supplémentaires',t:'seg',c:['Oui','Non'],d:'Non'},dform:{l:'Date de la formation',t:'date',o:1,h:'Sert à proposer la fin de validité.'},
       val:{l:'Valable jusqu’au',t:'date',auto:v=>plus(v.dform,3),h:'Proposé : 3 ans après la formation.'},norme:{l:'Norme citée',t:'seg',c:['NF C 18-510','UTE C 18-510'],d:'NF C 18-510'},date:{l:'Date de délivrance',t:'date',d:auj}}},
+  accueil:{n:'Accueil sécurité ECORES',b:'Salarié, date de l’accueil, signatures du salarié et de l’employeur',f:'Attestation-Accueil-Securite',e:[
+    ['Salarié',['civ',...id,'dacc','dsal']],['Employeur',['emp',...sig,'date']]],
+    q:{emp:{l:'Entité employeur',t:'select',c:ENT,d:'ECORES'},dacc:{l:'Date de l’accueil sécurité',t:'date',d:auj},dsal:{l:'Date de signature du salarié',t:'date',d:auj,h:'La date choisie en signant par mail s’ajoute sous la signature.'},sign:{l:'Prénom et nom de l’employeur',d:''},signq:{l:'Qualité',d:'gérant'},signciv:{l:'Civilité',t:'seg',c:['M.','Mme'],d:'M.'},date:{l:'Date de signature de l’employeur',t:'date',d:auj,h:'La date choisie en signant par mail s’ajoute sous la signature.'}}},
   hauteur:{n:'Attestation de travail en hauteur',b:'Noms des techniciens, date et organisme de formation',f:'Attestation-Travail-en-hauteur',e:[
     ['Techniciens',['liste']],['Formation',['dform','org','val']],['Signature',['sign','signq','signciv','signne','lieu','date']]],
     q:{liste:{l:'Techniciens formés',t:'lines',h:'Un prénom et nom par ligne.'},dform:{l:'Date de la formation',t:'date'},org:{l:'Organisme de formation',p:'AJ PREVENTION'},
@@ -154,7 +157,7 @@ const HABL = {e0:'Exécutant',c0:'Chargé de travaux',e1:'Exécutant',c1:'Charg�
 const HABS = {e0:['B0','H0','H0V'],c0:['B0','H0','H0V'],e1:['B1','B1V','H1','H1V'],c1:['B2','B2V','B2V Essai','H2','H2V'],br:['BR','BS'],bc:['BC','HC'],es:['BE Essai','HE Essai'],sp:['BE Mesurage','BE Vérification','BE Manœuvre','HE Mesurage','HE Vérification','HE Manœuvre','BP']};
 // qui signe quoi : rôle dans le PDF, libellé, nom proposé
 const titu = l => ['titulaire', l, v => `${v.prenom || ''} ${(v.nom || '').toUpperCase()}`.trim()], emplo = l => ['employeur', l, v => v.sign || ''];
-const SIGNE = {elec:[titu('titulaire'), emplo('employeur')], conduite:[titu('titulaire'), emplo('employeur')], rail:[titu('titulaire'), emplo('employeur')], delegation:[emplo('délégant'), titu('délégataire')], hauteur:[emplo('représentant légal')], patronale:[emplo('employeur')], aipr:[emplo('employeur')]};
+const SIGNE = {accueil:[titu('salarié'), emplo('employeur')], elec:[titu('titulaire'), emplo('employeur')], conduite:[titu('titulaire'), emplo('employeur')], rail:[titu('titulaire'), emplo('employeur')], delegation:[emplo('délégant'), titu('délégataire')], hauteur:[emplo('représentant légal')], patronale:[emplo('employeur')], aipr:[emplo('employeur')]};
 const PERSO = ['nom','prenom','civ','emp','fct','photo','ne'], MEMO = ['sign','signciv','signne','lieu'];
 
 // Dans le site ECORES, l'outil est affiché dans un cadre : l'appli enregistre les fichiers et l'annuaire (reçu après connexion) propose les noms.
@@ -193,6 +196,7 @@ function alertes() {
     if (v.dmed && plus(v.dmed, 5) < j) dit('dmed', 'Plus de 5 ans : il faut une nouvelle attestation du médecin du travail.', 1);
     else if (v.dmed && v.med === APT[1] && v.dmed >= '2025-10-01') dit('dmed', 'Depuis le 01/10/2025, c’est une attestation de non contre-indication qui est délivrée.');
   }
+  if (t === 'accueil') for (const k of ['dsal', 'date']) if (v[k] && v.dacc && v[k] < v.dacc) dit(k, 'Cette date tombe avant celle de l’accueil sécurité.', 1);
   if (t === 'aipr') {
     if (v.vatt && v.vatt < j) dit('vatt', 'Attestation expirée : il faut repasser le QCM avant une nouvelle AIPR.', 1);
     if (v.vatt && v.val > v.vatt) dit('val', 'L’AIPR ne peut pas dépasser la validité de l’attestation de compétence.', 1);
@@ -204,6 +208,7 @@ const manque = k => { const f = q(k), v = S.v; if (f.o) return false; if (k === 
 // ---------- affichage
 const mini = `<svg viewBox="0 0 52 70" aria-hidden="true"><path d="M1 1h50v68H1z" fill="#fff" stroke="#8d9374"/><path d="M1 5h7v8H1z" fill="#111"/><path d="M24 5h27v8H24z" fill="#b0cb1f"/>`;
 const DESS = {elec:'<path d="M9 19h34v3H9zM9 26h22v13H9z" fill="#dfe8bb"/><path d="M34 26h9v13h-9z" fill="#5b5e52"/><path d="M9 43h34M9 48h34M9 53h34M9 58h34M20 43v15M32 43v15" stroke="#8d9374"/>',
+  accueil:'<path d="M12 19h28v3H12z" fill="#1d1d1b"/><path d="M9 28h34M9 32h26" stroke="#8d9374" stroke-width="1.6"/><path d="M9 38h34v5H9z" fill="#dfe8bb"/><path d="M9 38h34v26H9zM26 38v26M9 43h34M9 49h34" fill="none" stroke="#8d9374"/><path d="M12 59q4-7 5 0t5-2M29 59q4-7 5 0t5-2" fill="none" stroke="#3b3f9a"/>',
   hauteur:'<path d="M12 19h28v3H12z" fill="#1d1d1b"/><path d="M9 28h34M9 32h28M14 38h26M14 42h22M14 46h25" stroke="#8d9374" stroke-width="1.6"/><path d="M9 51h34v5H9z" fill="#dfe8bb"/><path d="M28 63q5-6 7 0t7-2" fill="none" stroke="#3b3f9a"/>',
   conduite:'<path d="M9 19h34v3H9zM9 26h22v16H9z" fill="#dfe8bb"/><path d="M34 26h9v13h-9z" fill="#5b5e52"/><path d="M9 46h34v7H9z" fill="#dfe8bb"/><path d="M9 57h34v7H9z" fill="none" stroke="#8d9374"/>',
   rail:'<path d="M9 19h34v3H9z" fill="#1d1d1b"/><path d="M9 26h22v12H9z" fill="#dfe8bb"/><path d="M34 26h9v12h-9z" fill="#5b5e52"/><path d="M18 64l5-20M34 64l-5-20M20 57h12M21 52h10M22 47h8" stroke="#1d1d1b" stroke-width="1.4"/>',
