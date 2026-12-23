@@ -1,0 +1,247 @@
+/* ECORES - Signature des documents HSE
+   À coller tel quel dans script.google.com, puis Déployer > Application Web
+   (exécuter en tant que : moi / accès : tout le monde). Ouvrir ensuite le lien une fois : l'installation se fait seule. */
+var DOSSIER = 'ECORES - Signatures', SUIVI = 'ecores-suivi-signatures.json', PREFIXE = 'ecores-demande-';
+
+/* ---------- pages ---------- */
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.d && p.s) {
+    var h = PAGE.join('\n').replace('@@ID@@', String(p.d).replace(/[^\w-]/g, '')).replace('@@JETON@@', String(p.s).replace(/[^\w-]/g, ''));
+    return HtmlService.createHtmlOutput(h).setTitle('Signature ECORES').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  }
+  var neuf = installer_();
+  return HtmlService.createHtmlOutput('<div style="font:17px/1.6 sans-serif;max-width:34em;margin:8vh auto;padding:0 16px"><h1 style="font-size:26px">Service de signature ECORES en marche</h1><p>' +
+    (neuf ? 'Installation terminée. Un mail vient de t’être envoyé avec le lien de connexion à garder pour le site ECORES. Tu peux retourner dans l’outil et envoyer un premier document.' : 'Le service est déjà installé.') + '</p></div>')
+    .setTitle('Signature ECORES').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+/* appels directs depuis le site ECORES */
+function doPost(e) {
+  var r;
+  try {
+    var d = JSON.parse(e.postData.contents), cle = props_().getProperty('CLE');
+    if (!cle || d.cle !== cle) r = {ok: false, message: 'Lien de connexion refusé.'};
+    else if (d.action === 'suivi') r = {ok: true, liste: lireSuivi_()};
+    else if (d.action === 'pdf') { var et = etat_(d.id); r = et ? {ok: true, pdf: pdf64_(et.fichier)} : {ok: false, message: 'Document introuvable.'}; }
+    else r = executer_(d);
+  } catch (x) { r = {ok: false, message: 'Demande illisible.'}; console.error(x); }
+  return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ---------- installation ---------- */
+function props_() { return PropertiesService.getScriptProperties(); }
+function installer_() {
+  var v = LockService.getScriptLock(); v.waitLock(20000);
+  try {
+    var P = props_(), url = ScriptApp.getService().getUrl();
+    if (url && /\/exec$/.test(url)) P.setProperty('URL', url);
+    if (P.getProperty('CLE')) return false;
+    var d = DriveApp.createFolder(DOSSIER), s = d.createFile(SUIVI, '[]', 'application/json');
+    P.setProperties({DOSSIER: d.getId(), SUIVI: s.getId(), SIGNES: d.createFolder('Signés').getId()});
+    ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+    ScriptApp.newTrigger('relever').timeBased().everyMinutes(1).create();
+    var cle = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); P.setProperty('CLE', cle);
+    MailApp.sendEmail({to: moi_(), subject: 'Service de signature ECORES : lien de connexion', name: 'ECORES – Service HSE',
+      body: 'Le service de signature est installé.\n\nLien de connexion, à coller dans l’outil quand il est ouvert depuis le site ECORES :\n' + P.getProperty('URL') + '?cle=' + cle + '\n\nNe le transmets qu’aux personnes autorisées à envoyer des documents à signer : il permet d’envoyer des mails depuis ton compte.'});
+    return true;
+  } finally { v.releaseLock(); }
+}
+function moi_() { return Session.getEffectiveUser().getEmail(); }
+
+/* ---------- demandes déposées dans Drive par l'artefact, relevées chaque minute ---------- */
+function relever() {
+  var v = LockService.getScriptLock(); if (!v.tryLock(5000)) return; v.releaseLock();
+  var it = DriveApp.searchFiles("title contains '" + PREFIXE + "' and trashed = false and 'me' in owners");
+  while (it.hasNext()) {
+    var f = it.next(); if (f.getName().indexOf(PREFIXE) !== 0) continue;
+    var r; try { r = executer_(JSON.parse(f.getBlob().getDataAsString('UTF-8'))); } catch (x) { r = {ok: false, message: String(x)}; }
+    if (!r.ok) { console.error(r.message); MailApp.sendEmail(moi_(), 'Document à signer : envoi impossible', 'Une demande de signature n’a pas pu être envoyée.\n' + r.message); }
+    f.setTrashed(true);
+  }
+}
+function executer_(d) {
+  if (d.action === 'creer') return creer_(d);
+  if (d.action === 'relancer') return relancer_(d.id);
+  if (d.action === 'annuler') return annuler_(d.id);
+  return {ok: false, message: 'Action inconnue.'};
+}
+
+/* ---------- état d'un document ---------- */
+function dossier_() { return DriveApp.getFolderById(props_().getProperty('DOSSIER')); }
+function fichierEtat_(id) { if (!/^[\w-]{8,60}$/.test(String(id))) return null; var i = dossier_().getFilesByName('etat-' + id + '.json'); return i.hasNext() ? i.next() : null; }
+function etat_(id) { var f = fichierEtat_(id); return f ? JSON.parse(f.getBlob().getDataAsString('UTF-8')) : null; }
+function garder_(et) {
+  var f = fichierEtat_(et.id), t = JSON.stringify(et); if (f) f.setContent(t); else dossier_().createFile('etat-' + et.id + '.json', t, 'application/json');
+  var l = lireSuivi_().filter(function (x) { return x.id !== et.id; });
+  l.unshift({id: et.id, type: et.type, titre: et.titre, nom: et.nom, cree: et.cree, statut: et.statut, fichier: et.fichier, motif: et.motif || '',
+    signataires: et.signataires.map(function (s) { return {qui: s.qui, mail: s.mail, statut: s.statut, le: s.le || ''}; })});
+  l.sort(function (a, b) { return a.cree < b.cree ? 1 : -1; });
+  DriveApp.getFileById(props_().getProperty('SUIVI')).setContent(JSON.stringify(l.slice(0, 200)));
+}
+function lireSuivi_() { try { return JSON.parse(DriveApp.getFileById(props_().getProperty('SUIVI')).getBlob().getDataAsString('UTF-8')) || []; } catch (x) { return []; } }
+function pdf64_(id) { return Utilities.base64Encode(DriveApp.getFileById(id).getBlob().getBytes()); }
+function verrou_(f) { var v = LockService.getScriptLock(); v.waitLock(25000); try { return f(); } finally { v.releaseLock(); } }
+function maintenant_() { return new Date().toISOString(); }
+function net_(t, n) { return String(t == null ? '' : t).replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n); }
+
+function creer_(d) {
+  return verrou_(function () {
+    if (!/^[\w-]{8,60}$/.test(String(d.id))) return {ok: false, message: 'Référence non valide.'};
+    if (etat_(d.id)) return {ok: true};
+    var l = (d.signataires || []).slice(0, 4).map(function (s) {
+      return {qui: net_(s.qui, 90), role: net_(s.role, 60), mail: String(s.mail || '').trim(), zone: {p: +s.zone.p, x: +s.zone.x, y: +s.zone.y, w: +s.zone.w, h: +s.zone.h}, jeton: Utilities.getUuid().replace(/-/g, ''), statut: 'attente'};
+    });
+    if (!l.length || l.some(function (s) { return !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(s.mail); })) return {ok: false, message: 'Adresse mail non valide.'};
+    var o = Utilities.base64Decode(d.pdf); if (o.length < 500 || o.length > 8e6 || o[0] !== 37 || o[1] !== 80) return {ok: false, message: 'PDF non valide.'};
+    var nom = net_(d.nom, 120).replace(/[\/\\:*?"|]/g, '-').replace(/\.pdf$/i, '') + '.pdf', f = dossier_().createFile(Utilities.newBlob(o, 'application/pdf', nom));
+    var et = {id: d.id, type: net_(d.type, 30), titre: net_(d.titre, 120), nom: nom, message: net_(d.message, 600), cree: maintenant_(), statut: 'attente', fichier: f.getId(), original: f.getId(), rev: 0, signataires: l};
+    garder_(et); l.forEach(function (s) { inviter_(et, s, false); });
+    return {ok: true};
+  });
+}
+function inviter_(et, s, rappel) {
+  var lien = props_().getProperty('URL') + '?d=' + et.id + '&s=' + s.jeton, e = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+  MailApp.sendEmail({to: s.mail, name: 'ECORES – Service HSE', subject: (rappel ? 'Rappel : ' : '') + 'Document à signer : ' + et.titre,
+    body: 'Bonjour ' + s.qui + ',\n\nUn document attend ta signature : ' + et.titre + ' (' + et.nom + ').\n' + (et.message ? '\n' + et.message + '\n' : '') + '\nOuvre-le ici pour le lire, le dater et le signer :\n' + lien + '\n\nCe lien est personnel, ne le transfère pas.\n\nService HSE – ECORES Groupe',
+    htmlBody: '<div style="font:16px/1.55 Calibri,Arial,sans-serif;color:#1d1d1b;max-width:560px"><p>Bonjour ' + e(s.qui) + ',</p><p>' + (rappel ? 'Petit rappel : un' : 'Un') + ' document attend ta signature : <b>' + e(et.titre) + '</b> (' + e(et.nom) + ').</p>' + (et.message ? '<p>' + e(et.message) + '</p>' : '') +
+      '<p style="margin:26px 0"><a href="' + lien + '" style="background:#b0cb1f;color:#1d1d1b;padding:13px 24px;border-radius:8px;font-weight:bold;text-decoration:none">Lire et signer le document</a></p><p style="color:#5b5e52;font-size:14px">Ce lien est personnel, ne le transfère pas.</p><p>Service HSE – ECORES Groupe</p></div>'});
+}
+function relancer_(id) { return verrou_(function () { var et = etat_(id); if (!et || et.statut !== 'attente') return {ok: false, message: 'Ce document n’attend plus de signature.'}; et.signataires.forEach(function (s) { if (s.statut === 'attente') inviter_(et, s, true); }); return {ok: true}; }); }
+function annuler_(id) { return verrou_(function () { var et = etat_(id); if (!et) return {ok: false, message: 'Document introuvable.'}; if (et.statut === 'signe') return {ok: false, message: 'Document déjà signé.'}; et.statut = 'annule'; garder_(et); return {ok: true}; }); }
+
+/* ---------- appelé par la page du signataire ---------- */
+function acces_(id, jeton) {
+  var et = etat_(id), s = et && et.signataires.filter(function (x) { return x.jeton === jeton; })[0];
+  if (!s) return {non: {ok: false, titre: 'Lien non valide', message: 'Vérifie que tu as ouvert le lien complet du dernier mail reçu.'}};
+  if (et.statut === 'annule' || et.statut === 'refuse') return {non: {ok: false, titre: 'Document retiré', message: 'Ce document n’est plus à signer. Le service HSE t’enverra une nouvelle version si besoin.'}};
+  return {et: et, s: s};
+}
+function charger(id, jeton) {
+  var a = acces_(id, jeton); if (a.non) return a.non;
+  return {ok: true, titre: a.et.titre, qui: a.s.qui, role: a.s.role, zone: a.s.zone, statut: a.s.statut, rev: a.et.rev, pdf: pdf64_(a.et.fichier)};
+}
+function valider(id, jeton, r) {
+  return verrou_(function () {
+    var a = acces_(id, jeton); if (a.non) return a.non; var et = a.et, s = a.s;
+    if (s.statut === 'signe') return {ok: false, message: 'Tu as déjà signé ce document.'};
+    if (r.rev !== et.rev) return {conflit: true};
+    if (!/^\d{4}-\d\d-\d\d$/.test(r.date)) return {ok: false, message: 'Date non valide.'};
+    var o = Utilities.base64Decode(r.pdf); if (o.length < 500 || o.length > 12e6 || o[0] !== 37 || o[1] !== 80) return {ok: false, message: 'PDF non valide.'};
+    s.statut = 'signe'; s.date = r.date; s.le = maintenant_(); et.rev++;
+    var fini = et.signataires.every(function (x) { return x.statut === 'signe'; }), dans = fini ? DriveApp.getFolderById(props_().getProperty('SIGNES')) : dossier_();
+    var avant = et.fichier, f = dans.createFile(Utilities.newBlob(o, 'application/pdf', et.nom.replace(/\.pdf$/, fini ? '-signe.pdf' : '.pdf')));
+    et.fichier = f.getId(); if (fini) et.statut = 'signe'; garder_(et);
+    if (avant !== et.original) DriveApp.getFileById(avant).setTrashed(true);
+    if (fini) terminer_(et, f); else MailApp.sendEmail(moi_(), s.qui + ' a signé : ' + et.titre, s.qui + ' a signé ' + et.nom + '. Il reste ' + et.signataires.filter(function (x) { return x.statut !== 'signe'; }).length + ' signature(s).');
+    return {ok: true, termine: fini};
+  });
+}
+function terminer_(et, f) {
+  var tz = 'Europe/Paris', detail = et.signataires.map(function (s) { return '- ' + s.qui + ' (' + s.mail + '), signé le ' + Utilities.formatDate(new Date(s.le), tz, "dd/MM/yyyy 'à' HH:mm"); }).join('\n');
+  var vus = {}; et.signataires.map(function (s) { return s.mail; }).concat(moi_()).forEach(function (m) {
+    m = m.toLowerCase(); if (vus[m]) return; vus[m] = 1;
+    MailApp.sendEmail({to: m, name: 'ECORES – Service HSE', subject: 'Document signé : ' + et.titre, attachments: [f.getBlob()], body: 'Bonjour,\n\nLe document ' + et.nom + ' est signé par tout le monde. Tu le trouveras en pièce jointe.\n\n' + detail + '\n\nRéférence : ' + et.id + '\n\nService HSE – ECORES Groupe'});
+  });
+}
+function refuser(id, jeton, motif) {
+  return verrou_(function () {
+    var a = acces_(id, jeton); if (a.non) return a.non; if (a.et.statut === 'signe') return {ok: false};
+    a.s.statut = 'refuse'; a.s.le = maintenant_(); a.et.statut = 'refuse'; a.et.motif = net_(motif, 600); garder_(a.et);
+    MailApp.sendEmail(moi_(), 'À corriger : ' + a.et.titre, a.s.qui + ' n’a pas signé ' + a.et.nom + ' et signale :\n\n' + a.et.motif);
+    return {ok: true};
+  });
+}
+
+/* ---------- page de signature ---------- */
+var PAGE = [
+"<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\"><base target=\"_top\">",
+"<style>",
+":root{--ink:#1d1d1b;--mute:#5b5e52;--lime:#b0cb1f;--soft:#f1f5e0;--red:#b3261e}",
+"*{box-sizing:border-box;min-width:0}body{margin:0;font:16px/1.5 Calibri,Carlito,system-ui,sans-serif;color:var(--ink);background:#fff}",
+".tete{display:grid;grid-template-columns:clamp(14px,5vw,60px) auto 1fr;height:48px;margin-top:10px}.tete i{background:#111}.tete b{padding:6px 16px;font-size:24px;letter-spacing:.06em;line-height:36px}.tete s{background:linear-gradient(90deg,#d2e18a,#b0cb1f)}",
+"main{max-width:1180px;margin:auto;padding:22px 16px 60px;display:grid;gap:26px;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}",
+"@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}",
+".intro{grid-column:1/-1}h1{font-size:28px;line-height:1.1;margin:0 0 6px}h2{font-size:20px;margin:0}p{margin:0}",
+"#vue{background:#dfe6c4;border-radius:12px;padding:10px;display:grid;gap:10px}.feuille{position:relative;background:#fff;box-shadow:0 1px 8px #0003}.feuille canvas{width:100%;display:block}",
+".ici{position:absolute;border:2px dashed #6f8800;background:#b0cb1f26;display:grid;place-items:center;font-weight:700;font-size:13px;color:#4c5e00;border-radius:4px;overflow:hidden;cursor:pointer;padding:0;font-family:inherit}.ici img{max-width:100%;max-height:100%;object-fit:contain}",
+"form{display:grid;gap:18px;position:sticky;top:12px}label,.lab{font-weight:700;display:block;margin-bottom:5px}small{color:var(--mute);font-size:14px}",
+"input[type=date],textarea{width:100%;min-height:46px;font:inherit;padding:9px 12px;border:1px solid #8d9374;border-radius:8px}",
+".on{display:flex;gap:8px;margin-bottom:8px}.on button{flex:1}",
+"button{font:inherit;cursor:pointer}.b{min-height:46px;border:1px solid var(--ink);border-radius:9px;background:#fff;padding:8px 14px;font-weight:700}.b[aria-pressed=true],.pr{background:var(--lime);border-color:var(--lime)}.pr{min-height:54px;font-size:18px}.b:disabled{opacity:.55}",
+".li{background:none;border:0;text-decoration:underline;padding:10px 0;text-align:left}",
+"#pad{width:100%;height:170px;border:1px solid #8d9374;border-radius:8px;touch-action:none;background:#fff;display:block;cursor:crosshair}",
+".ok{display:flex;gap:10px;align-items:flex-start;font-weight:400}.ok input{width:22px;height:22px;flex:none;accent-color:#6f8800}",
+".note{background:var(--soft);border-radius:10px;padding:14px 16px}.err{color:var(--red);font-weight:700}[hidden]{display:none!important}:focus-visible{outline:3px solid #5d7000;outline-offset:2px}",
+"</style></head><body>",
+"<div class=\"tete\"><i></i><b>ECORES</b><s></s></div>",
+"<main><div class=\"intro\"><h1 id=\"t\">Ouverture du document…</h1><p id=\"st\" role=\"status\"></p></div>",
+"<div id=\"vue\" hidden></div>",
+"<form id=\"f\" hidden novalidate>",
+" <div><label for=\"d\">Date de signature</label><input type=\"date\" id=\"d\"></div>",
+" <div><span class=\"lab\">Ta signature</span><div class=\"on\"><button type=\"button\" class=\"b\" id=\"m1\" aria-pressed=\"true\">Dessiner</button><button type=\"button\" class=\"b\" id=\"m2\" aria-pressed=\"false\">Importer une image</button></div>",
+"  <div id=\"z1\"><canvas id=\"pad\" aria-label=\"Zone pour dessiner la signature\"></canvas><button type=\"button\" class=\"li\" id=\"ef\">Effacer</button></div>",
+"  <div id=\"z2\" hidden><input type=\"file\" id=\"fi\" accept=\"image/png,image/jpeg,image/webp\"><p><small>Photo ou scan de ta signature ou de ton cachet. Le fond blanc devient transparent.</small></p></div></div>",
+" <label class=\"ok\"><input type=\"checkbox\" id=\"c\"><span id=\"ct\"></span></label>",
+" <p id=\"er\" class=\"err\" role=\"alert\"></p>",
+" <button class=\"b pr\" id=\"go\">Valider ma signature</button>",
+" <button type=\"button\" class=\"li\" id=\"rf\">Signaler une erreur dans le document</button>",
+" <div id=\"zr\" hidden><label for=\"mo\">Qu’est-ce qui ne va pas ?</label><textarea id=\"mo\" rows=\"3\"></textarea><button type=\"button\" class=\"b\" id=\"rg\" style=\"margin-top:8px\">Envoyer sans signer</button></div>",
+"</form></main>",
+"<script src=\"https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js\"><\/script>",
+"<script src=\"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js\"><\/script>",
+"<script src=\"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js\"><\/script>",
+"<script>",
+"var ID=\"@@ID@@\",JETON=\"@@JETON@@\",D,octets,mode=1,trace=false,imgS=null;",
+"function $(i){return document.getElementById(i)}",
+"function serveur(f){var a=[].slice.call(arguments,1);return new Promise(function(ok,ko){var r=google.script.run.withSuccessHandler(ok).withFailureHandler(ko);r[f].apply(r,a)})}",
+"function de64(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})}",
+"function en64(u){var s=\"\";for(var i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}",
+"function jour(){var d=new Date();return d.getFullYear()+\"-\"+(\"0\"+(d.getMonth()+1)).slice(-2)+\"-\"+(\"0\"+d.getDate()).slice(-2)}",
+"function fr(i){return i.split(\"-\").reverse().join(\"/\")}",
+"function fin(titre,texte){$(\"t\").textContent=titre;$(\"st\").textContent=texte;$(\"f\").hidden=true}",
+"async function montrer(u,zone){",
+"  var v=$(\"vue\");v.hidden=false;v.textContent=\"\";var doc=await pdfjsLib.getDocument({data:u.slice()}).promise;",
+"  for(var n=1;n<=doc.numPages;n++){var p=await doc.getPage(n),k=Math.min(2.5,1300/595),vp=p.getViewport({scale:k}),f=document.createElement(\"div\"),c=document.createElement(\"canvas\");f.className=\"feuille\";c.width=vp.width;c.height=vp.height;f.appendChild(c);v.appendChild(f);await p.render({canvasContext:c.getContext(\"2d\"),viewport:vp}).promise;",
+"    if(zone&&zone.p===n-1){var b=document.createElement(\"button\"),W=p.view[2],H=p.view[3];b.type=\"button\";b.className=\"ici\";b.id=\"ici\";b.textContent=\"Signer ici\";b.style.cssText=\"left:\"+zone.x/W*100+\"%;top:\"+zone.y/H*100+\"%;width:\"+zone.w/W*100+\"%;height:\"+zone.h/H*100+\"%\";b.onclick=function(){$(\"f\").scrollIntoView({behavior:\"smooth\"})};f.appendChild(b)}}",
+"}",
+"function apercu(){var b=$(\"ici\"),s=signature();if(!b)return;b.textContent=s?\"\":\"Signer ici\";if(s){var i=new Image();i.alt=\"Ta signature\";i.src=s.url;b.appendChild(i)}}",
+"/* rogne les bords vides et rend le blanc transparent */",
+"function detourer(c){var g=c.getContext(\"2d\"),im=g.getImageData(0,0,c.width,c.height),a=im.data,x0=c.width,y0=c.height,x1=0,y1=0;",
+"  for(var y=0;y<c.height;y++)for(var x=0;x<c.width;x++){var i=(y*c.width+x)*4,m=Math.min(a[i],a[i+1],a[i+2]);if(m>200)a[i+3]=Math.min(a[i+3],Math.max(0,(245-m)*255/45));if(a[i+3]>25){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}",
+"  if(x1<=x0||y1<=y0)return null;g.putImageData(im,0,0);var o=document.createElement(\"canvas\");o.width=x1-x0+9;o.height=y1-y0+9;o.getContext(\"2d\").drawImage(c,x0-4,y0-4,o.width,o.height,0,0,o.width,o.height);return{url:o.toDataURL(\"image/png\"),w:o.width,h:o.height}}",
+"function signature(){if(mode===2)return imgS;if(!trace)return null;var p=$(\"pad\"),c=document.createElement(\"canvas\");c.width=p.width;c.height=p.height;c.getContext(\"2d\").drawImage(p,0,0);return detourer(c)}",
+"function tablette(){var p=$(\"pad\"),r=p.getBoundingClientRect(),q=Math.min(2,window.devicePixelRatio||1);p.width=r.width*q;p.height=r.height*q;var g=p.getContext(\"2d\");g.scale(q,q);g.lineWidth=2.4;g.lineCap=g.lineJoin=\"round\";g.strokeStyle=\"#1b2a7a\";trace=false}",
+"(function(){var p=$(\"pad\"),l=null;function o(e){var r=p.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]}",
+"  p.addEventListener(\"pointerdown\",function(e){e.preventDefault();p.setPointerCapture(e.pointerId);l=o(e);var g=p.getContext(\"2d\");g.beginPath();g.moveTo(l[0],l[1]);g.lineTo(l[0]+.1,l[1]);g.stroke();trace=true});",
+"  p.addEventListener(\"pointermove\",function(e){if(!l)return;var n=o(e),g=p.getContext(\"2d\");g.beginPath();g.moveTo(l[0],l[1]);g.lineTo(n[0],n[1]);g.stroke();l=n});",
+"  [\"pointerup\",\"pointercancel\"].forEach(function(t){p.addEventListener(t,function(){if(l){l=null;apercu()}})})})();",
+"$(\"ef\").onclick=function(){tablette();apercu()};",
+"function choix(n){mode=n;$(\"m1\").setAttribute(\"aria-pressed\",n===1);$(\"m2\").setAttribute(\"aria-pressed\",n===2);$(\"z1\").hidden=n!==1;$(\"z2\").hidden=n!==2;apercu()}",
+"$(\"m1\").onclick=function(){choix(1)};$(\"m2\").onclick=function(){choix(2)};",
+"$(\"fi\").onchange=function(){var f=this.files[0];if(!f)return;var i=new Image();i.onload=function(){var k=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement(\"canvas\");c.width=Math.max(1,i.width*k);c.height=Math.max(1,i.height*k);c.getContext(\"2d\").drawImage(i,0,0,c.width,c.height);imgS=detourer(c);$(\"er\").textContent=imgS?\"\":\"Cette image est vide.\";apercu()};i.onerror=function(){$(\"er\").textContent=\"Image illisible. Essaie un fichier PNG ou JPG.\"};i.src=URL.createObjectURL(f)};",
+"async function tamponner(u,s,date){",
+"  var doc=await PDFLib.PDFDocument.load(u),z=D.zone,p=doc.getPages()[z.p],H=p.getHeight(),im=await doc.embedPng(s.url),bas=z.h>26?8:0,k=Math.min(z.w/im.width,(z.h-bas)/im.height,.6),w=im.width*k,h=im.height*k;",
+"  p.drawImage(im,{x:z.x+(z.w-w)/2,y:H-z.y-(z.h-bas)+(z.h-bas-h)/2,width:w,height:h});",
+"  var f=await doc.embedFont(PDFLib.StandardFonts.Helvetica),t=\"Signé le \"+fr(date)+(z.w>150?\" par \"+D.qui:\"\")+\" - réf. \"+ID.slice(0,8),taille=5.5;t=t.replace(/[^\\x20-\\xff]/g,\"\");while(f.widthOfTextAtSize(t,taille)>z.w&&taille>3.5)taille-=.25;",
+"  p.drawText(t,{x:z.x+(z.w-f.widthOfTextAtSize(t,taille))/2,y:H-z.y-z.h+1.5,size:taille,font:f,color:PDFLib.rgb(.35,.37,.32)});",
+"  return doc.save()}",
+"$(\"f\").onsubmit=async function(e){e.preventDefault();var s=signature(),d=$(\"d\").value,er=$(\"er\");er.textContent=\"\";",
+"  if(!d){er.textContent=\"Indique la date de signature.\";return}if(!s){er.textContent=mode===1?\"Dessine ta signature dans le cadre.\":\"Choisis une image de signature.\";return}if(!$(\"c\").checked){er.textContent=\"Coche la case de confirmation.\";return}",
+"  var b=$(\"go\");b.disabled=true;b.textContent=\"Enregistrement…\";",
+"  try{for(var essai=0;essai<4;essai++){var u=await tamponner(octets,s,d),r=await serveur(\"valider\",ID,JETON,{pdf:en64(u),date:d,rev:D.rev});",
+"      if(r.conflit){D=await serveur(\"charger\",ID,JETON);octets=de64(D.pdf);continue}",
+"      if(!r.ok)throw Error(r.message||\"\");",
+"      octets=u;await montrer(u,null);fin(\"Merci, c’est signé\",r.termine?\"Tout le monde a signé. Le PDF signé arrive dans ta boîte mail.\":\"Ta signature est enregistrée. Tu recevras le PDF par mail quand tout le monde aura signé.\");scrollTo(0,0);return}",
+"    throw Error(\"\")}",
+"  catch(x){er.textContent=x.message&&x.message.length<160?x.message:\"L’enregistrement n’a pas abouti. Réessaie dans un instant.\";b.disabled=false;b.textContent=\"Valider ma signature\"}};",
+"$(\"c\").onchange=$(\"d\").onchange=function(){$(\"er\").textContent=\"\"};",
+"$(\"rf\").onclick=function(){$(\"zr\").hidden=!$(\"zr\").hidden;if(!$(\"zr\").hidden)$(\"mo\").focus()};",
+"$(\"rg\").onclick=async function(){var m=$(\"mo\").value.trim();if(!m){$(\"mo\").focus();return}this.disabled=true;try{var r=await serveur(\"refuser\",ID,JETON,m);if(!r.ok)throw 0;fin(\"Message envoyé\",\"Le document n’est pas signé. Le service HSE va le corriger.\");$(\"vue\").hidden=true}catch(x){this.disabled=false;$(\"er\").textContent=\"Envoi impossible. Réessaie.\"}};",
+"(async function(){try{D=await serveur(\"charger\",ID,JETON);",
+"  if(!D.ok){fin(D.titre||\"Lien non valide\",D.message);return}",
+"  octets=de64(D.pdf);$(\"t\").textContent=D.titre;$(\"d\").value=jour();$(\"ct\").textContent=\"Je suis \"+D.qui+\", j’ai lu ce document et je le signe.\";",
+"  if(D.statut===\"signe\"){fin(D.titre,\"Tu as déjà signé ce document.\");await montrer(octets,null);return}",
+"  $(\"st\").textContent=\"Bonjour \"+D.qui+\". Lis le document, puis signe-le\"+(D.role?\" en tant \"+(/^[aeiouh]/.test(D.role)?\"qu’\":\"que \")+D.role:\"\")+\".\";$(\"f\").hidden=false;tablette();await montrer(octets,D.zone)}",
+"  catch(x){fin(\"Le document ne s’ouvre pas\",\"Recharge la page. Si ça continue, préviens le service HSE.\")}})();",
+"<\/script></body></html>"
+];

@@ -816,6 +816,10 @@ body[data-espace="groupe"] .outils{margin-left:auto}
   <h1 class="sr" id="t-rapports" tabindex="-1">Éditer un rapport</h1>
   <div class="outil-cadre" data-src="rapport/index.html"></div>
 </section>
+<section class="page page-outil" data-route="titres" data-espace="outil" data-retour="management" data-parent="Management HSE" data-titre="Titres et attestations" aria-labelledby="t-titres" hidden>
+  <h1 class="sr" id="t-titres" tabindex="-1">Titres et attestations</h1>
+  <div class="outil-cadre" data-src="titres/index.html"></div>
+</section>
 
 <!-- ============================ ACCUEIL ============================ -->
 <section class="page" data-route="accueil" data-onglet="accueil" data-titre="Accueil">
@@ -930,7 +934,7 @@ body[data-espace="groupe"] .outils{margin-left:auto}
   <div class="section">
     <div class="wrap">
       <div class="lignes lignes--etroit">
-        <a class="ligne" href="#management"><span class="signe" data-signe="info:cadenas"></span><span class="ligne__txt"><span class="ligne__label">Accès réservé au management HSE</span><span class="ligne__info" id="management-resume">Audit visite chantier, contrôle EPI / EPC, accueil sécurité N2, évaluation de la sous-traitance</span></span></a>
+        <a class="ligne" href="#management"><span class="signe" data-signe="info:cadenas"></span><span class="ligne__txt"><span class="ligne__label">Accès réservé au management HSE</span><span class="ligne__info" id="management-resume">Audit visite chantier, contrôle EPI / EPC, accueil sécurité N2, évaluation de la sous-traitance, titres et attestations</span></span></a>
       </div>
     </div>
   </div>
@@ -1138,6 +1142,10 @@ body[data-espace="groupe"] .outils{margin-left:auto}
       <a class="ligne" href="https://docs.google.com/forms/d/e/1FAIpQLSfS0eqxdZot4X6k8mvm-kHEK5BvhUj61zHxSz0JgAZA3Xi0bw/viewform?usp=sf_link"><span class="signe" data-signe="obligation:casque"></span><span class="ligne__txt"><span class="ligne__label">Contrôle EPI / EPC</span><span class="ligne__info"></span></span></a>
       <a class="ligne" href="https://docs.google.com/forms/d/e/1FAIpQLScKhQqdXQEiVfRKy9kn2ADLKuqMJOnx6g1OsjSSdLla9ba2Ww/viewform?usp=header"><span class="signe" data-signe="obligation:contact"></span><span class="ligne__txt"><span class="ligne__label">Accueil sécurité N2</span><span class="ligne__info"></span></span></a>
       <a class="ligne" href="https://docs.google.com/forms/d/e/1FAIpQLSf_PQqTXn7GAzGEus_LAdLVCBMb-vWG2nQXHi5Kq1c-jM9AQQ/viewform?usp=header"><span class="signe" data-signe="obligation:graphique"></span><span class="ligne__txt"><span class="ligne__label">Évaluation de la sous-traitance</span><span class="ligne__info"></span></span></a>
+    </div>
+    <!-- Outil du site : hors de la liste ci-dessus, qui est remplacée par le contenu du tableau -->
+    <div class="lignes lignes--2" style="margin-top:10px">
+      <a class="ligne" href="#titres"><span class="signe" data-signe="obligation:document"></span><span class="ligne__txt"><span class="ligne__label">Titres et attestations</span><span class="ligne__info">Habilitation, conduite, hauteur, rail, AIPR, délégation : créer le PDF et le faire signer</span></span></a>
     </div>
   </div>
 </section>
@@ -1880,7 +1888,7 @@ function appliquerLiens(liens){
   });
   if(par.signaler){var s0=par.signaler[0].lien.trim();$$('[data-lien="signaler"]').forEach(function(a){a.setAttribute('href',s0);});}
   if(par.managementhse){
-    $('#management-resume').textContent=par.managementhse.map(function(l,i){var t=l.titre.trim();return i&&/^.[a-zà-ÿ]/.test(t)?t.charAt(0).toLowerCase()+t.slice(1):t;}).join(', ');
+    $('#management-resume').textContent=par.managementhse.map(function(l,i){var t=l.titre.trim();return i&&/^.[a-zà-ÿ]/.test(t)?t.charAt(0).toLowerCase()+t.slice(1):t;}).concat('titres et attestations').join(', ');
   }
 }
 function appliquerRapport(lignes){
@@ -2071,7 +2079,7 @@ window.addEventListener('message',function(e){
   $$('.outil-cadre iframe').forEach(function(x){if(x.contentWindow===e.source)f=x;});
   if(!f||!d)return;
   if(d.ecores==='accueil'){location.hash='ecores';return;}
-  if(d.ecores==='outil'&&/^(plans|radar|risques|rapports|documents)$/.test(String(d.route||''))){location.hash=d.route;return;}
+  if(d.ecores==='outil'&&/^(plans|radar|risques|rapports|documents|titres|management)$/.test(String(d.route||''))){location.hash=d.route;return;}
   if(d.ecores==='ia'){
     var rep=function(o){o.ecores='ia-fait';o.id=d.id;f.contentWindow.postMessage(o,'*');};
     var parScript=function(){
